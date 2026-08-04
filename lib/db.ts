@@ -3,7 +3,7 @@ import sql from "mssql";
 const config: sql.config = {
   user: "sa",
   password: "saadmin1!",
-  server: "192.168.12.120",
+  server: "192.168.100.101",
   database: "iPSAK71",
   options: {
     encrypt: false,

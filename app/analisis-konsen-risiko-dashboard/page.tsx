@@ -32,12 +32,13 @@ export default async function ConcentrationRiskPage() {
 
       <div className="w-full px-6 py-6">
         {/* Row Atas: Grafik Segmen (Kiri) & Grafik Produk (Kanan) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
           <SegmentRiskAnalysis
             items={segmentData.items}
             totalEcl={segmentData.totalEcl}
             trendData={segmentData.trendData}
             insights={segmentData.insights}
+            colorMap={segmentData.colorMap}
           />
           <ProductRiskAnalysis
             items={productData.items}
@@ -50,11 +51,13 @@ export default async function ConcentrationRiskPage() {
         {/* Row Bawah: Tabel Full Width */}
         <div className="mt-4">
           <RiskTable
-            titleLeft="10 Debitur Terbesar"
-            titleCenter="Bulan Terakhir"
-            rows={topBorrowersData.rows}
+            rows={topBorrowersData.rows as any}
             insights={topBorrowersData.meta.insights}
-            footer="Data diperbarui setiap bulan berdasarkan laporan terbaru."
+            footer={
+              <span className="font-bold text-black">
+                Data diperbarui setiap bulan berdasarkan laporan terbaru.
+              </span>
+            }
           />
         </div>
       </div>

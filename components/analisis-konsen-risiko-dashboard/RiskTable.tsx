@@ -11,16 +11,12 @@ type Row = {
 };
 
 export default function RiskTable({
-  titleLeft,
-  titleCenter,
   rows,
   footer,
   insights
 }: {
-  titleLeft: string;
-  titleCenter: string;
   rows: Row[];
-  footer: string;
+  footer: React.ReactNode;
   insights?: string[];
 }) {
   return (
@@ -29,10 +25,7 @@ export default function RiskTable({
         <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 text-center">
           <div className="flex flex-col sm:flex-row gap-x-3 gap-y-1 sm:text-left">
             <div className="text-sm font-semibold text-slate-700">
-              {titleLeft}
-            </div>
-            <div className="text-sm font-semibold text-slate-700">
-              {titleCenter}
+              10 Debitur Bermasalah (NPL) dengan Eksposur Tertinggi
             </div>
           </div>
         </div>
@@ -44,8 +37,8 @@ export default function RiskTable({
             <tr>
               <th className="p-2 w-12 text-center">No.</th>
               <th className="p-2">Nama Debitur</th>
-              <th className="p-2">Segment</th>
-              <th className="p-2">Remaining Exposure</th>
+              <th className="p-2 text-center">Segment</th>
+              <th className="p-2 text-center">Remaining Exposure</th>
               <th className="p-2 text-center">ECL (Prev)</th>
               <th className="p-2 text-center">ECL (Curr)</th>
               <th className="p-2 text-center">Bucket (Prev)</th>
@@ -59,14 +52,14 @@ export default function RiskTable({
               <tr key={index} className="border-b hover:bg-slate-50">
                 <td className="p-2 text-center text-slate-500">{index + 1}</td>
                 <td className="p-2 font-semibold text-slate-900">{r.name}</td>
-                <td className="p-2 text-slate-900">{r.sector}</td>
-                <td className="p-2 text-slate-900">
+                <td className="p-2 text-center text-slate-900">{r.sector}</td>
+                <td className="p-2 text-center text-slate-900">
                   {typeof r.unwind === "number"
                     ? r.unwind.toLocaleString("id-ID")
                     : r.unwind}
                 </td>
-                <td className="p-2 text-slate-900">{r.eclPrev}</td>
-                <td className="p-2 text-slate-900 font-semibold">
+                <td className="p-2 text-center text-slate-900">{r.eclPrev}</td>
+                <td className="p-2 text-center text-slate-900 font-semibold">
                   {r.eclCurrent}
                 </td>
                 <td className="p-2 text-center text-slate-600 italic">
@@ -76,8 +69,8 @@ export default function RiskTable({
                   {r.bucketCurr}
                 </td>
                 <td className="p-2 text-center">
-                  <span className="text-[10px] text-slate-400">
-                    Stage {r.stagePrev}
+                  <span className="text-xs font-semibold text-slate-700">
+                    {r.stagePrev === 0 ? "-" : `Stage ${r.stagePrev}`}
                   </span>
                 </td>
                 <td className="p-2 text-center">
@@ -119,7 +112,7 @@ export default function RiskTable({
             <div className="text-xs font-bold text-red-800 uppercase tracking-wide">
               Peringatan Wawasan & Kepala Manajemen Risiko
             </div>
-            <div className="mt-1 text-xs leading-relaxed text-slate-700 space-y-2">
+            <div className="mt-2 text-sm leading-relaxed text-slate-800 space-y-2">
               {insights && insights.length > 0 ? (
                 insights.map((msg, i) => (
                   <p key={i} className="flex items-start gap-2">
@@ -134,7 +127,7 @@ export default function RiskTable({
           </div>
         </div>
 
-        <div className="mt-3 text-xs text-slate-500">{footer}</div>
+        <div className="mt-3 text-xs">{footer}</div>
       </div>
     </div>
   );

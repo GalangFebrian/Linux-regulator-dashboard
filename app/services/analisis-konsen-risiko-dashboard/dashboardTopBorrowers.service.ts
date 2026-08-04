@@ -35,9 +35,13 @@ export async function getDashboardDataTopBorrowers() {
     lastReview: 0,
   }));
 
-  const insights = itemsRaw
-    .filter((row: any) => row.Alert_Message)
-    .map((row: any) => row.Alert_Message);
+  const insights = Array.from(
+    new Set(
+      itemsRaw
+        .filter((row: any) => row.Alert_Message)
+        .map((row: any) => row.Alert_Message)
+    )
+  );
 
   return {
     meta: {

@@ -31,6 +31,20 @@ interface Props {
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
+    function formatValue(val: number, name: string) {
+      if (Math.abs(val) >= 1_000_000_000) {
+        return `${(val / 1_000_000_000).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} M`;
+      }
+      if (Math.abs(val) >= 1_000_000) {
+        return `${(val / 1_000_000).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} JT`;
+      }
+      // Jika nilainya kecil (kemungkinan persentase untuk Pie Chart)
+      if (val < 100 && (name.includes('%') || !name.includes('Trend'))) {
+        return `${val.toFixed(2)}%`;
+      }
+      return val.toLocaleString("id-ID");
+    }
+
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-lg ring-1 ring-black/5">
         <p className="mb-1 text-xs font-semibold text-slate-700">{label || payload[0].name}</p>
@@ -42,9 +56,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                 style={{ backgroundColor: item.fill || item.color }}
               />
               <p className="text-[11px] font-medium text-slate-600">
-                {item.name}: {typeof item.value === 'number' ? 
-                  (item.name.includes('Trend') || item.dataKey === 'ECL' || !item.name.includes('%') ? `Rp ${item.value.toLocaleString('id-ID')}` : `${item.value.toFixed(2)}%`) 
-                  : item.value}
+                {item.name}: {typeof item.value === 'number' ? formatValue(item.value, item.name) : item.value}
                 {item.payload.amount && item.name !== 'Trend' ? ` | ${item.payload.amount}` : ""}
               </p>
             </div>
@@ -54,6 +66,24 @@ const CustomTooltip = ({ active, payload, label }: any) => {
     );
   }
   return null;
+};
+
+const CustomProductLegend = ({ payload }: any) => {
+  return (
+    <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-2">
+      {payload.map((entry: any, index: number) => (
+        <li key={`item-${index}`} className="flex items-center">
+          <span
+            className="inline-block w-3 h-3 rounded-full mr-1"
+            style={{ backgroundColor: entry.color }}
+          />
+          <span className="font-bold text-black text-sm">
+            {entry.value}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 };
 
 export default function ProductRiskAnalysis({ items, totalEcl, trendData, insights }: Props) {
@@ -84,22 +114,19 @@ export default function ProductRiskAnalysis({ items, totalEcl, trendData, insigh
       <div className="mb-6 border-b pb-4">
         <h2 className="text-lg font-bold text-slate-800">Analisis Risiko Produk</h2>
         <div className="flex justify-between items-end">
-          <div>
-            <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">PT. Madani Intelsysdata</p>
-            <p className="text-[10px] text-slate-400 mt-1">February 6, 2026</p>
-          </div>
+          <div></div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* LEFT: DOUGHNUT CHART */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center min-w-0">
           <div className="mb-4 w-full flex justify-between items-center px-2">
              <div className="flex items-center text-emerald-600 font-bold text-[10px] bg-emerald-50 px-2 py-1 rounded-full">
                 <svg className="h-3 w-3 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 10.293a1 1 0 010 1.414l-6 6a1 1 0 01-1.414 0l-6-6a1 1 0 111.414-1.414L9 14.586V3a1 1 0 012 0v11.586l4.293-4.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
                 Stable Risk
              </div>
-             <div className="text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+             <div className="text-center text-sm font-bold text-slate-800">
                Kontribusi ECL
              </div>
              <div className="flex items-center text-rose-600 font-bold text-[10px] bg-rose-50 px-2 py-1 rounded-full">
@@ -108,9 +135,9 @@ export default function ProductRiskAnalysis({ items, totalEcl, trendData, insigh
              </div>
           </div>
 
-          <div className="h-[200px] w-full relative">
-            <div className="absolute inset-0 flex items-center justify-center flex-col pointer-events-none pb-10">
-                <span className="text-[10px] text-slate-400">Total ECL</span>
+          <div className="mt-2 h-[200px] w-full relative">
+            <div className="absolute inset-0 flex items-center justify-center flex-col pointer-events-none">
+                <span className="text-[10px] font-bold text-slate-500 uppercase">Total ECL</span>
                 <span className="text-sm font-bold text-slate-700">{totalEcl}</span>
             </div>
             <ResponsiveContainer width="100%" height="100%">
@@ -121,7 +148,7 @@ export default function ProductRiskAnalysis({ items, totalEcl, trendData, insigh
                   cy="50%"
                   innerRadius={60}
                   outerRadius={80}
-                  paddingAngle={0}
+                  paddingAngle={2}
                   dataKey="value"
                   stroke="none"
                 >
@@ -130,37 +157,46 @@ export default function ProductRiskAnalysis({ items, totalEcl, trendData, insigh
                   ))}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
+          <div className="mt-0 w-full">
+            <CustomProductLegend payload={items.map(item => ({ value: item.name, color: item.color }))} />
+          </div>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {items.slice(0, 4).map((item, idx) => (
-              <div key={idx} className="text-[10px] text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
-                {item.name}: <span className="font-bold" style={{ color: item.color }}>{item.value}%</span>
+              <div key={idx} className="text-xs font-medium text-slate-700 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
+                <span className="font-bold">{item.name}</span>: <span className="text-sm font-bold" style={{ color: item.color }}>{item.value}%</span>
               </div>
             ))}
           </div>
         </div>
 
         {/* RIGHT: LINE CHART */}
-        <div className="flex flex-col items-center border-l border-slate-100 pl-8">
-          <div className="mb-4 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+        <div className="flex flex-col items-center border-l border-slate-100 pl-8 min-w-0">
+          <div className="mb-4 text-center text-sm font-bold text-slate-800">
             Tren ECL per Produk (6 Bulan Terakhir)
           </div>
           <div className="h-[200px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis 
-                  tick={{ fontSize: 10 }} 
-                  axisLine={false} 
-                  tickLine={false}
-                  tickFormatter={(value) => value >= 1000000 ? `${(value/1000000).toFixed(1)}M` : value}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fontWeight: 'bold' }} axisLine={false} tickLine={false} />
+                                <YAxis
+                                  tick={{ fontSize: 12, fontWeight: 'bold' }}
+                                  axisLine={false}
+                                  tickLine={false}
+                                  tickFormatter={(value) => {
+                    if (value === 0) return '0';
+                    if (Math.abs(value) >= 1_000_000_000) { // Billions
+                        return `${(value / 1_000_000_000).toFixed(1)} M`;
+                    }
+                    if (Math.abs(value) >= 1_000_000) { // Millions
+                        return `${(value / 1_000_000).toFixed(1)} JT`;
+                    }
+                    return value.toLocaleString('id-ID'); // Default for smaller numbers
+                  }}
+                                />                <Tooltip content={<CustomTooltip />} />
                 {productKeys.map((key, idx) => (
                   <Line 
                     key={key}
@@ -169,11 +205,15 @@ export default function ProductRiskAnalysis({ items, totalEcl, trendData, insigh
                     dataKey={key} 
                     stroke={colors[idx % colors.length]} 
                     strokeWidth={2} 
-                    dot={false} 
+                    dot={{ r: 4, fill: colors[idx % colors.length], strokeWidth: 2 }} 
+                    activeDot={{ r: 6 }}
                   />
                 ))}
               </LineChart>
             </ResponsiveContainer>
+          </div>
+          <div className="mt-4 w-full">
+            <CustomProductLegend payload={productKeys.map((key, idx) => ({ value: key, color: colors[idx % colors.length] }))} />
           </div>
         </div>
       </div>
@@ -186,7 +226,7 @@ export default function ProductRiskAnalysis({ items, totalEcl, trendData, insigh
         </div>
         <div>
           <div className="text-xs font-bold text-red-800 uppercase tracking-wide">Peringatan Wawasan & Kepala Manajemen Risiko</div>
-          <div className="mt-1 text-xs leading-relaxed text-slate-700 space-y-2">
+          <div className="mt-2 text-sm leading-relaxed text-slate-800 space-y-2">
              {insights && insights.length > 0 ? (
                insights.map((msg, i) => (
                  <p key={i} className="flex items-start gap-2">

@@ -22,7 +22,7 @@ export async function getDashboardDataProductRisk() {
   const colors = ["#34d399", "#f87171", "#60a5fa", "#fbbf24", "#a78bfa", "#f472b6", "#2dd4bf", "#94a3b8"];
   const items = (rawContrib || []).map((row: any, index: number) => ({
     name: row.KETERANGAN || `Akad ${row.SANDI}`,
-    value: Math.round(safe(row.Persentase) * 100),
+    value: safe(row.Persentase),
     color: colors[index % colors.length],
     amount: formatRupiah(safe(row.ECL)),
   }));

@@ -18,50 +18,67 @@ export async function getDashboardDataSegmentContribution() {
     }
   }
 
+  // 1. Pemetaan Nama Segmen
   const segmentNames: { [key: string]: string } = {
     "1": "Komersil",
     "2": "Konsumer",
+    "3": "Konsumer",
     "4": "Konsumer",
-    "5": "Konsumer, Kur, Msme",
+    "5": "Korporasi",
     "6": "Korporasi",
-    "7": "Korporasi",
-    "8": "Msme, retail"
+    "7": "Msme, retail",
+    "8": "Konsumer, Kur, Msme",
   };
 
-  // 1. Olah Data Kontribusi (Doughnut)
-  const colors = ["#f87171", "#60a5fa", "#34d399", "#fbbf24", "#a78bfa", "#f472b6", "#2dd4bf", "#94a3b8"];
-  const items = (rawContrib || []).map((row: any, index: number) => ({
-    name: row.Nama_Segment || segmentNames[row.Segment] || `Segment ${row.Segment}`,
-    value: Math.round(safe(row.Persentase) * 100),
-    color: colors[index % colors.length],
-    amount: formatRupiah(safe(row.ECL_Final)),
-  }));
+  // 2. Pemetaan Warna berdasarkan NOMOR Segmen (Sumber Tunggal)
+  const segmentColorMap: { [key: string]: string } = {
+    "1": "#60a5fa", // Biru
+    "2": "#34d399", // Hijau
+    "3": "#a3e635", // Hijau terang
+    "4": "#a78bfa", // Ungu
+    "5": "#fbbf24", // Kuning
+    "6": "#06b6d4", // Cyan
+    "7": "#f472b6", // Pink
+    "8": "#ef4444", // Merah
+  };
+
+  // 3. Olah Data Kontribusi (Doughnut)
+  const items = (rawContrib || []).map((row: any) => {
+    const segName = row.Nama_Segment || segmentNames[row.Segment] || `Segment ${row.Segment}`;
+    const fullName = `${row.Segment} ${segName}`;
+    return {
+      name: fullName,
+      value: safe(row.Persentase),
+      color: segmentColorMap[row.Segment] || "#94a3b8",
+      amount: formatRupiah(safe(row.ECL_Final)),
+    };
+  });
 
   const totalEcl = rawContrib.length > 0 ? formatRupiah(rawContrib[0].Total) : "Rp 0";
 
-  // 2. Olah Data Tren (Bar Chart)
-  // Menggunakan kolom 'Persentase' dari SQL agar garis tren (total) akurat
+  // 4. Olah Data Tren (Bar Chart) - Menggunakan Rank agar tidak ada gap
   const trendMap: { [key: string]: any } = {};
   
   (rawTrend || []).forEach((row: any) => {
     const month = new Date(row.Periode).toLocaleString('id-ID', { month: 'short' });
-    const segName = segmentNames[row.Segment] || `Seg ${row.Segment}`;
+    const segName = row.Nama_Segment || segmentNames[row.Segment] || `Seg ${row.Segment}`;
+    const fullName = `${row.Segment} ${segName}`;
     
     if (!trendMap[month]) {
-      trendMap[month] = { month, total: 0 };
+      trendMap[month] = { month };
     }
     
-    const val = safe(row.Persentase);
-    if (!trendMap[month][segName]) {
-      trendMap[month][segName] = 0;
+    const idx = row.RN - 1; // Menggunakan Rank (0, 1, 2)
+    if (idx >= 0 && idx < 3) {
+      trendMap[month][`val${idx}`] = safe(row.Persentase);
+      trendMap[month][`name${idx}`] = fullName;
+      trendMap[month][`color${idx}`] = segmentColorMap[row.Segment] || "#94a3b8";
     }
-    trendMap[month][segName] += val;
-    trendMap[month].total += val; // Garis tren adalah akumulasi dari bar yang tampil
   });
 
   const trendData = Object.values(trendMap);
 
-  // 3. Olah Insights (Peringatan dari Database)
+  // 5. Olah Insights
   const insights = (rawTrend || [])
     .filter((row: any) => row.Alert_Message)
     .map((row: any) => row.Alert_Message);
@@ -70,6 +87,7 @@ export async function getDashboardDataSegmentContribution() {
     items,
     totalEcl,
     trendData,
-    insights
+    insights,
+    colorMap: segmentColorMap, 
   };
 }
