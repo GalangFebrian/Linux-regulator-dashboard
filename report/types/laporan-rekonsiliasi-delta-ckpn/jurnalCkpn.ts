@@ -56,6 +56,8 @@ export interface ReportJurnalCkpnData {
     reportCode: string;
     reportTitle: string;
     snapshotDate: string;
+    startDate?: string;
+    endDate?: string;
     currency: string;
     checkerRole: string;
     makerRole: string;

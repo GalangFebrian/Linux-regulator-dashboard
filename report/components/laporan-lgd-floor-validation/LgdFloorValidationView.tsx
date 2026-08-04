@@ -8,7 +8,8 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
   const [data] = useState(initialData.data || []);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [snapshotDate, setSnapshotDate] = useState(initialData.meta?.snapshotDate || "2023-12-31");
+  const [startDate, setStartDate] = useState((initialData.meta as any)?.startDate || "2023-12-31");
+  const [endDate, setEndDate] = useState((initialData.meta as any)?.endDate || "2023-12-31");
   const [selectedAkad, setSelectedAkad] = useState((initialData.meta as any)?.akad || "ALL");
   const [selectedStatus, setSelectedStatus] = useState((initialData.meta as any)?.statusValidasi || "ALL");
   const [searchQuery, setSearchQuery] = useState((initialData.meta as any)?.searchQuery || "");
@@ -41,7 +42,8 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
   const handleExportExcel = async () => {
     setIsExporting(true);
     const params = new URLSearchParams();
-    params.set("periode", snapshotDate);
+    params.set("periodeStart", startDate);
+    params.set("periodeEnd", endDate);
     if (selectedAkad !== "ALL") params.set("akad", selectedAkad);
     if (selectedStatus !== "ALL") params.set("status", selectedStatus);
     if (searchQuery) params.set("search", searchQuery);
@@ -56,7 +58,7 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
       a.href = url;
       
       const disposition = response.headers.get("Content-Disposition");
-      let filename = `Fixed_Report_LGD_Floor_${snapshotDate.replace(/-/g, "")}.xlsx`;
+      let filename = `Fixed_Report_LGD_Floor_${startDate.replace(/-/g, "")}_to_${endDate.replace(/-/g, "")}.xlsx`;
       if (disposition && disposition.indexOf("attachment") !== -1) {
         const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
         const matches = filenameRegex.exec(disposition);
@@ -115,13 +117,22 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
       <div className="mx-8 mb-8 bg-[#F8F9FA] border border-slate-200 rounded p-4 flex flex-wrap items-center justify-between gap-6">
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Snapshot</span>
-            <input
-              type="date"
-              value={snapshotDate.includes("Des") ? "2023-12-31" : snapshotDate}
-              onChange={(e) => setSnapshotDate(e.target.value)}
-              className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
-            />
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Periode Laporan</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate.includes("Des") ? "2023-12-31" : startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+              />
+              <span className="text-xs font-bold text-slate-500">s/d</span>
+              <input
+                type="date"
+                value={endDate.includes("Des") ? "2023-12-31" : endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-4">
@@ -166,7 +177,8 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
           <button
             onClick={() => {
               const params = new URLSearchParams();
-              params.set("periode", snapshotDate);
+              params.set("periodeStart", startDate);
+              params.set("periodeEnd", endDate);
               params.set("akad", selectedAkad);
               params.set("status", selectedStatus);
               params.set("search", searchQuery);

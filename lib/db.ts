@@ -1,10 +1,10 @@
 import sql from "mssql";
 
 const config: sql.config = {
-  user: "sa",
-  password: "saadmin1!",
-  server: "192.168.100.101",
-  database: "iPSAK71",
+  user: "psak",
+  password: "8TL@BMI2026!",
+  server: "10.81.21.144",
+  database: "iPSAK413",
   options: {
     encrypt: false,
     trustServerCertificate: true,

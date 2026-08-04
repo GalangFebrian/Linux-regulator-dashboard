@@ -10,12 +10,12 @@ export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
     const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), DATEFROMPARTS(YEAR(DateNow) - 1, 12, 31), 120) AS EndOfYear1 
+      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
       FROM Ref_CurrentDate
     `);
 
-    if (q.recordset.length > 0 && q.recordset[0].EndOfYear1) {
-      return q.recordset[0].EndOfYear1;
+    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
+      return q.recordset[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -24,7 +24,8 @@ export async function getDefaultPeriode(): Promise<string> {
 }
 
 export async function getLaporanJurnalCkpnSyariahFromDB(
-  periode: string,
+  periodeStart: string,
+  periodeEnd: string,
   isExport: boolean = false,
   valuta: string = "ALL",
   akad: string = "ALL",
@@ -64,7 +65,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
       ,COA_Kredit
       ,PeriodeLaporan
       FROM Report_Jurnal_Voucher_Agregat
-      where PeriodeLaporan = @periode
+      where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
   `;
 
   if (akad !== "ALL") {
@@ -76,7 +77,8 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
   query1 += `ORDER BY Jenis_Akad, Aksi_Akuntansi`;
 
   const q1 = await pool.request()
-    .input('periode', periode)
+    .input('periodeStart', periodeStart)
+    .input('periodeEnd', periodeEnd)
     .input('akad', akad)
     .input('aksi', aksi)
     .query(query1);
@@ -123,7 +125,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
       ,Narasi_Jurnal
       ,PeriodeLaporan
       FROM Report_Detail_AuditTrail_COA
-      where PeriodeLaporan = @periode
+      where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
   `;
 
   // Valuta tidak ada di view Report_Detail_AuditTrail_COA
@@ -141,7 +143,8 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 
   const q2 = await pool.request()
     .input('valuta', valuta)
-    .input('periode', periode)
+    .input('periodeStart', periodeStart)
+    .input('periodeEnd', periodeEnd)
     .input('akad', akad)
     .input('aksi', aksi)
     .input('search', `%${search}%`)
@@ -180,7 +183,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 	    ,SUM(Saldo_CKPN) as sumSaldoCkpn
 	    ,SUM(Delta) as sumDelta
       FROM Report_Detail_AuditTrail_COA
-      where PeriodeLaporan = @periode
+      where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
   `;
 
   // Valuta tidak ada di view Report_Detail_AuditTrail_COA
@@ -198,7 +201,8 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 
   const q3 = await pool.request()
     .input('valuta', valuta)
-    .input('periode', periode)
+    .input('periodeStart', periodeStart)
+    .input('periodeEnd', periodeEnd)
     .input('akad', akad)
     .input('aksi', aksi)
     .input('search', `%${search}%`)
@@ -236,7 +240,9 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
       bankName: bankName,
       reportCode: "RPT-FIN-JV-002",
       reportTitle: "Laporan Rekonsiliasi Delta CKPN & Instruksi Jurnal Berbasis Akad",
-      snapshotDate: periode,
+      snapshotDate: `${periodeStart} s/d ${periodeEnd}`,
+      startDate: periodeStart,
+      endDate: periodeEnd,
       currency: valuta,
       checkerRole: "Finance Head",
       makerRole: "Accountant RIS",

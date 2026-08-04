@@ -4,11 +4,15 @@ import { getLaporanJurnalCkpnSyariahFromDB } from "@/report/services/laporan-rek
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const snapshotDate = searchParams.get("periode") || "31 Des 2023";
+  const periodeStart = searchParams.get("periodeStart") || "31 Des 2023";
+  const periodeEnd = searchParams.get("periodeEnd") || "31 Des 2023";
   const valuta = searchParams.get("valuta") || "IDR";
+  const akad = searchParams.get("akad") || "ALL";
+  const aksi = searchParams.get("aksi") || "ALL";
+  const search = searchParams.get("search") || "";
 
   // Ambil data langsung dari DB
-  const data = await getLaporanJurnalCkpnSyariahFromDB(snapshotDate, true, valuta);
+  const data = await getLaporanJurnalCkpnSyariahFromDB(periodeStart, periodeEnd, true, valuta, akad, aksi, search);
 
   const wb = new ExcelJS.Workbook();
   wb.creator = data.meta.bankName;
@@ -46,7 +50,7 @@ export async function GET(req: Request) {
   const m1 = ws1.getCell("A4");
   m1.value = "Tanggal Snapshot :";
   m1.font = { bold: true };
-  ws1.getCell("B4").value = snapshotDate;
+  ws1.getCell("B4").value = data.meta.snapshotDate;
 
   const m2 = ws1.getCell("D4");
   m2.value = "Mata Uang :";

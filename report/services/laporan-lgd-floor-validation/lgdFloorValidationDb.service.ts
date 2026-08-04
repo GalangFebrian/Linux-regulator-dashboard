@@ -2,7 +2,8 @@ import { getPool } from "@/lib/db";
 import type { ReportLgdFloorValidationData, LgdFloorValidationItem } from "@/report/types/laporan-lgd-floor-validation/lgdFloorValidation";
 
 export async function getLaporanLgdFloorValidationFromDB(
-  periode: string,
+  periodeStart: string,
+  periodeEnd: string,
   akad: string = "ALL",
   searchQuery: string = "",
   statusValidasi: string = "ALL"
@@ -19,8 +20,8 @@ export async function getLaporanLgdFloorValidationFromDB(
   const qAkad = await pool.request().query(`select KETERANGAN from Ref_JenisAkad`);
   const akadList = qAkad.recordset.map((r: any) => r.KETERANGAN);
 
-  // 2. Fetch Snapshot Date
-  let snapshotDate = periode;
+  // 2. Format Period string for meta
+  let snapshotDate = `${periodeStart} s/d ${periodeEnd}`;
 
   let query = `
     SELECT 
@@ -35,7 +36,7 @@ export async function getLaporanLgdFloorValidationFromDB(
       ,[Status_Validasi]
       ,[Tanggal_Laporan]
   FROM [ReportAudit_Implementasi_LGD_Floor]
-  WHERE Tanggal_Laporan = @periode
+  WHERE Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
   `;
 
   if (akad !== "ALL") {
@@ -52,7 +53,8 @@ export async function getLaporanLgdFloorValidationFromDB(
   query += ` ORDER BY Akad ASC `;
 
   const q = await pool.request()
-    .input('periode', periode)
+    .input('periodeStart', periodeStart)
+    .input('periodeEnd', periodeEnd)
     .input('akad', akad)
     .input('searchQuery', searchQuery)
     .input('statusValidasi', statusValidasi)
@@ -77,6 +79,8 @@ export async function getLaporanLgdFloorValidationFromDB(
     meta: {
       reportTitle: "REPORT AUDIT: IMPLEMENTASI LGD FLOOR 0% (ANTI-NEGATIVE LGD)",
       snapshotDate,
+      startDate: periodeStart,
+      endDate: periodeEnd,
       akadList,
       bankName,
       akad,

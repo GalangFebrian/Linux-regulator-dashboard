@@ -17,6 +17,8 @@ export interface ReportLgdFloorValidationData {
   meta: {
     reportTitle: string;
     snapshotDate: string;
+    startDate?: string;
+    endDate?: string;
     akadList: string[];
     bankName: string;
     akad?: string;

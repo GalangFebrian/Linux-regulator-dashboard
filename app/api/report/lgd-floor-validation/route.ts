@@ -4,19 +4,24 @@ import ExcelJS from "exceljs";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const snapshotDate = searchParams.get("periode") || new Date().toISOString().split("T")[0];
+  const periodeStart = searchParams.get("periodeStart") || new Date().toISOString().split("T")[0];
+  const periodeEnd = searchParams.get("periodeEnd") || new Date().toISOString().split("T")[0];
   const akad = searchParams.get("akad") || "ALL";
   const searchQuery = searchParams.get("search") || "";
   const statusValidasi = searchParams.get("status") || "ALL";
 
   // Ambil data langsung dari DB
-  const reportData = await getLaporanLgdFloorValidationFromDB(snapshotDate, akad, searchQuery, statusValidasi);
+  const reportData = await getLaporanLgdFloorValidationFromDB(periodeStart, periodeEnd, akad, searchQuery, statusValidasi);
 
-  const reportDateFormatted = new Date(snapshotDate).toLocaleDateString("id-ID", {
+  const reportDateFormatted = `${new Date(periodeStart).toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
-  });
+  })} s/d ${new Date(periodeEnd).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })}`;
 
   const COLOR_HEADER_BG = "FFE2EFDA"; // #E2EFDA (Light green)
   const COLOR_WARNING_BG = "FFF8D7DA"; // #f8d7da (Light red)
@@ -42,7 +47,7 @@ export async function GET(req: Request) {
 
   // Metadata
   const m1 = worksheet.getCell("A4");
-  m1.value = "Tanggal Snapshot :";
+  m1.value = "Periode Laporan :";
   m1.font = { bold: true };
   worksheet.getCell("B4").value = reportDateFormatted;
 

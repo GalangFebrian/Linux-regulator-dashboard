@@ -15,7 +15,8 @@ export default function JurnalCkpnSyariahView({
   initialAksi?: string;
   initialSearch?: string;
 }) {
-  const [snapshotDate, setSnapshotDate] = useState(initialData.meta.snapshotDate);
+  const [startDate, setStartDate] = useState(initialData.meta.startDate || "2023-12-31");
+  const [endDate, setEndDate] = useState(initialData.meta.endDate || "2023-12-31");
   const [selectedAkad, setSelectedAkad] = useState(initialAkad || "ALL");
   const [selectedAksi, setSelectedAksi] = useState(initialAksi || "ALL");
   const [searchQuery, setSearchQuery] = useState(initialSearch || "");
@@ -59,7 +60,7 @@ export default function JurnalCkpnSyariahView({
   const handleExportExcel = async () => {
     setIsExporting(true);
     try {
-      const response = await fetch(`/api/report/jurnal-ckpn-syariah?periode=${snapshotDate}&akad=${selectedAkad}&aksi=${selectedAksi}&search=${searchQuery}`);
+      const response = await fetch(`/api/report/jurnal-ckpn-syariah?periodeStart=${startDate}&periodeEnd=${endDate}&akad=${selectedAkad}&aksi=${selectedAksi}&search=${searchQuery}`);
       if (!response.ok) throw new Error("Gagal mengunduh file");
       
       const blob = await response.blob();
@@ -69,7 +70,7 @@ export default function JurnalCkpnSyariahView({
       
       // Ambil nama file dari header Content-Disposition jika ada
       const disposition = response.headers.get("Content-Disposition");
-      let filename = `Jurnal_CKPN_${snapshotDate.replace(/-/g, "")}.xlsx`; // Fallback filename
+      let filename = `Jurnal_CKPN_${startDate.replace(/-/g, "")}_to_${endDate.replace(/-/g, "")}.xlsx`; // Fallback filename
       if (disposition && disposition.indexOf("attachment") !== -1) {
         const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
         const matches = filenameRegex.exec(disposition);
@@ -118,13 +119,22 @@ export default function JurnalCkpnSyariahView({
       <div className="mx-8 mb-8 bg-[#F8F9FA] border border-slate-200 rounded p-4 flex flex-wrap items-center justify-between gap-6">
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Laporan</span>
-            <input
-              type="date"
-              value={snapshotDate.includes("Des") ? "2023-12-31" : snapshotDate}
-              onChange={(e) => setSnapshotDate(e.target.value)}
-              className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
-            />
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Periode Laporan</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate.includes("Des") ? "2023-12-31" : startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+              />
+              <span className="text-xs font-bold text-slate-500">s/d</span>
+              <input
+                type="date"
+                value={endDate.includes("Des") ? "2023-12-31" : endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+              />
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Jenis Akad</span>
@@ -167,7 +177,8 @@ export default function JurnalCkpnSyariahView({
           <button
             onClick={() => {
               const params = new URLSearchParams();
-              params.set("periode", snapshotDate);
+              params.set("periodeStart", startDate);
+              params.set("periodeEnd", endDate);
               if (selectedAkad !== "ALL") params.set("akad", selectedAkad);
               if (selectedAksi !== "ALL") params.set("aksi", selectedAksi);
               if (searchQuery) params.set("search", searchQuery);

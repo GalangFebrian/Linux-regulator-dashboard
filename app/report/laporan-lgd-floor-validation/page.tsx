@@ -8,15 +8,17 @@ export default async function LaporanLgdFloorValidationPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const resolvedSearchParams = await searchParams;
-  const periodeParam = typeof resolvedSearchParams.periode === 'string' ? resolvedSearchParams.periode : undefined;
+  const periodeStartParam = typeof resolvedSearchParams.periodeStart === 'string' ? resolvedSearchParams.periodeStart : undefined;
+  const periodeEndParam = typeof resolvedSearchParams.periodeEnd === 'string' ? resolvedSearchParams.periodeEnd : undefined;
   const akadParam = typeof resolvedSearchParams.akad === 'string' ? resolvedSearchParams.akad : "ALL";
   const searchParam = typeof resolvedSearchParams.search === 'string' ? resolvedSearchParams.search : "";
   const statusParam = typeof resolvedSearchParams.status === 'string' ? resolvedSearchParams.status : "ALL";
 
   const defaultPeriode = await getDefaultPeriode();
-  const periode = periodeParam || defaultPeriode;
+  const periodeStart = periodeStartParam || defaultPeriode;
+  const periodeEnd = periodeEndParam || defaultPeriode;
 
-  const data = await getLaporanLgdFloorValidationFromDB(periode, akadParam, searchParam, statusParam);
+  const data = await getLaporanLgdFloorValidationFromDB(periodeStart, periodeEnd, akadParam, searchParam, statusParam);
 
   return <LgdFloorValidationView initialData={data} />;
 }
