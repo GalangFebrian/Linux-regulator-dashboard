@@ -91,8 +91,8 @@ export default function TrendSection({
               />
               {/* Tooltip dengan formatter */}
               <Tooltip
-                formatter={(value: any, name?: string) => {
-                  const key = name ?? "";
+                formatter={(value: any, name: string | number | undefined) => {
+                  const key = String(name ?? "");
                   switch (key) {
                     case "eclAmount":
                       return [formatRupiahShort(value), "ECL Amount"];
