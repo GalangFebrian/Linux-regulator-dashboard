@@ -29,6 +29,13 @@ const CustomXAxisTick = ({ x, y, payload }: any) => {
       lines = payload.value.split(" - ");
       // add dash back to first part
       lines[0] = lines[0] + " -";
+    } else if (payload.value.includes("_") && payload.value.length > 10) {
+      const parts = payload.value.split("_");
+      if (parts.length > 2) {
+        lines = [parts.slice(0, 2).join("_"), parts.slice(2).join("_")];
+      } else {
+        lines = parts;
+      }
     } else if (payload.value.length > 10) {
       lines = payload.value.split(" ");
     }
@@ -309,9 +316,25 @@ export default function LgdFloorDashboardView({ initialData }: Props) {
 
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex-1">
               <h2 className="text-sm font-bold text-slate-800 mb-4">LGD Negative by Segment</h2>
-              <div className="h-[180px]">
+              <div className="h-[200px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <BarChart 
+                    data={barData} 
+                    margin={{ top: 10, right: 10, left: -20, bottom: 15 }}
+                    onClick={(state: any) => {
+                      if (state && state.activeLabel) {
+                        const clickedSegment = state.activeLabel;
+                        if (segmentFilter === clickedSegment) {
+                          setSegmentFilter("ALL");
+                          setStatusFilter("ALL");
+                        } else {
+                          setSegmentFilter(clickedSegment);
+                          setStatusFilter("FLOORED");
+                        }
+                      }
+                    }}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="name" interval={0} tick={<CustomXAxisTick />} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
