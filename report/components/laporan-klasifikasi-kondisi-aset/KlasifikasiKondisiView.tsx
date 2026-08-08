@@ -28,8 +28,13 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
     router.push(`?${params.toString()}`);
   };
 
-  const formatMiliar = (num: number) => {
-    return `Rp ${(num / 1000000000).toFixed(2)} Miliar`;
+  const formatRupiah = (num: number) => {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(num);
   };
 
   const handleExportExcel = async () => {
@@ -144,9 +149,9 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
                     <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50">
                       <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 whitespace-nowrap">{item.gradeKondisi}</td>
                       <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-center font-bold">{item.jumlahAset}</td>
-                      <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">{formatMiliar(item.nilaiAwal)}</td>
-                      <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">{formatMiliar(item.penurunanFisik)}</td>
-                      <td className="px-3 py-2 md:px-4 md:py-2 text-right font-bold text-[#00875A]">{formatMiliar(item.adjustedNrv)}</td>
+                      <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">{formatRupiah(item.nilaiAwal)}</td>
+                      <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">{formatRupiah(item.penurunanFisik)}</td>
+                      <td className="px-3 py-2 md:px-4 md:py-2 text-right font-bold text-[#00875A]">{formatRupiah(item.adjustedNrv)}</td>
                     </tr>
                   ))
                 ) : (
@@ -161,13 +166,13 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
                     {data.reduce((acc, curr) => acc + curr.jumlahAset, 0)}
                   </td>
                   <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">
-                    {formatMiliar(data.reduce((acc, curr) => acc + curr.nilaiAwal, 0))}
+                    {formatRupiah(data.reduce((acc, curr) => acc + curr.nilaiAwal, 0))}
                   </td>
                   <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">
-                    {formatMiliar(data.reduce((acc, curr) => acc + curr.penurunanFisik, 0))}
+                    {formatRupiah(data.reduce((acc, curr) => acc + curr.penurunanFisik, 0))}
                   </td>
                   <td className="px-3 py-2 md:px-4 md:py-2 text-right text-[#00875A]">
-                    {formatMiliar(data.reduce((acc, curr) => acc + curr.adjustedNrv, 0))}
+                    {formatRupiah(data.reduce((acc, curr) => acc + curr.adjustedNrv, 0))}
                   </td>
                 </tr>
               </tbody>
