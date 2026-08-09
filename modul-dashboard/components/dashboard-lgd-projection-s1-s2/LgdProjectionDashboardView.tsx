@@ -19,21 +19,21 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LgdProjectionFilterData, WatchlistItem, DonutDataItem } from "../../services/dashboard-lgd-projection-s1-s2/lgdProjectionDb.service";
+import { LgdProjectionFilterData, WatchlistItem, DonutDataItem } from "@/modul-dashboard/services/dashboard-lgd-projection-s1-s2/lgdProjectionDb.service";
 
-export default function LgdProjectionDashboardView({ 
-  initialData, 
-  initialWatchlistData, 
-  initialDonutData 
-}: { 
-  initialData: LgdProjectionFilterData, 
+export default function LgdProjectionDashboardView({
+  initialData,
+  initialWatchlistData,
+  initialDonutData
+}: {
+  initialData: LgdProjectionFilterData,
   initialWatchlistData: WatchlistItem[],
   initialDonutData: DonutDataItem[]
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [selectedAkad, setSelectedAkad] = useState(searchParams.get("akad") || initialData.akadList[0] || "ALL AKAD SYARIAH");
+  const [selectedAkad, setSelectedAkad] = useState(searchParams.get("akad") || initialData.akadList[0]?.sandi || "ALL");
   const [selectedDate, setSelectedDate] = useState(searchParams.get("date") || initialData.posisiData);
 
   const handleFilterChange = (akad: string, date: string) => {
@@ -103,7 +103,7 @@ export default function LgdProjectionDashboardView({
                 className="bg-slate-800/80 border border-slate-700 rounded px-3 py-1.5 w-48 text-slate-200 appearance-none outline-none focus:border-slate-500 cursor-pointer"
               >
                 {initialData.akadList.map((akad, idx) => (
-                  <option key={idx} value={akad}>{akad}</option>
+                  <option key={idx} value={akad.sandi}>{akad.keterangan}</option>
                 ))}
               </select>
               <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -205,29 +205,35 @@ export default function LgdProjectionDashboardView({
           </div>
           <div className="flex flex-col md:flex-row items-center">
             <div className="w-48 h-48 relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={initialDonutData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    stroke="none"
-                    paddingAngle={2}
-                    dataKey="value"
-                  >
-                    {initialDonutData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155' }}
-                    itemStyle={{ color: '#e2e8f0' }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              {/* Inner Glow/Shadow for 3D effect shown in image */}
+              {initialDonutData.every(d => d.value === 0) ? (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-[120px] h-[120px] rounded-full border-[16px] border-slate-700/50"></div>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={[...initialDonutData]}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      stroke="none"
+                      paddingAngle={2}
+                      dataKey="value"
+                    >
+                      {initialDonutData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155' }}
+                      itemStyle={{ color: '#e2e8f0' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
+              {/* Inner shadow overlay for donut hole */}
               <div className="absolute inset-0 rounded-full shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] pointer-events-none"></div>
             </div>
             <div className="flex flex-col gap-2 mt-4 md:mt-0 md:ml-8">
@@ -397,7 +403,7 @@ export default function LgdProjectionDashboardView({
             </tbody>
           </table>
         </div>
-        
+
         {/* Pagination Controls */}
         {totalPages > 1 && (
           <div className="p-4 border-t border-slate-700/50 flex justify-between items-center bg-slate-800/30">

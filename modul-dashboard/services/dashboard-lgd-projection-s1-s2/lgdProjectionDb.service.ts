@@ -1,20 +1,25 @@
 import { getPool } from "@/lib/db";
 
+export interface AkadItem {
+  sandi: string;
+  keterangan: string;
+}
+
 export interface LgdProjectionFilterData {
   posisiData: string;
-  akadList: string[];
+  akadList: AkadItem[];
 }
 
 export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData> {
   try {
     const pool = await getPool();
-    
+
     // Fetch Posisi Data
     const qDate = await pool.request().query(`
       SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
       FROM Ref_CurrentDate
     `);
-    
+
     let posisiData = "31-Jul-2026"; // Fallback
     if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
       posisiData = qDate.recordset[0].DateNow;
@@ -22,14 +27,17 @@ export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData
 
     // Fetch Jenis Akad
     const qAkad = await pool.request().query(`
-      select KETERANGAN from Ref_JenisAkad where KETERANGAN is not null
+      select SANDI, KETERANGAN from Ref_JenisAkad where KETERANGAN is not null
     `);
 
-    const akadList = qAkad.recordset.map((row: any) => row.KETERANGAN);
+    const akadList: AkadItem[] = qAkad.recordset.map((row: any) => ({
+      sandi: row.SANDI,
+      keterangan: row.KETERANGAN
+    }));
 
     // If we want a default "ALL AKAD SYARIAH" option
-    if (!akadList.includes("ALL AKAD SYARIAH")) {
-      akadList.unshift("ALL AKAD SYARIAH");
+    if (!akadList.find(a => a.sandi === "ALL")) {
+      akadList.unshift({ sandi: "ALL", keterangan: "ALL AKAD SYARIAH" });
     }
 
     return {
@@ -40,7 +48,7 @@ export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData
     console.error("Failed to fetch LGD Projection filters:", error);
     return {
       posisiData: "31-Jul-2026",
-      akadList: ["ALL AKAD SYARIAH"]
+      akadList: [{ sandi: "ALL", keterangan: "ALL AKAD SYARIAH" }]
     };
   }
 }
@@ -59,7 +67,7 @@ export interface WatchlistItem {
 export async function getLgdProjectionWatchlist(akad: string, periode: string): Promise<WatchlistItem[]> {
   try {
     const pool = await getPool();
-    
+
     // Map "ALL AKAD SYARIAH" to a null/empty filter or handle it in the query
     let query = `
       select 
@@ -82,7 +90,7 @@ export async function getLgdProjectionWatchlist(akad: string, periode: string): 
     const req = pool.request();
     req.input("PeriodeLaporan", periode);
 
-    if (akad && akad !== "ALL AKAD SYARIAH") {
+    if (akad && akad !== "ALL") {
       query += ` and a.Jenis_Akad=@Akad`;
       req.input("Akad", akad);
     }
@@ -91,11 +99,11 @@ export async function getLgdProjectionWatchlist(akad: string, periode: string): 
 
     return qData.recordset.map((row: any) => {
       const proyVal = parseFloat(row.Proyeksi_LGD) || 0;
-      
+
       // Mengambil nilai EAD apa adanya sesuai instruksi ("ambil nilai apa ada nya saja")
       // Menambahkan formatting angka yang rapi (misal: 1,000,000) atau biarkan original
       const eadRaw = parseFloat(row.EAD) || 0;
-      
+
       return {
         cif: row.Nomor_rekening || "-",
         nama: row.Nama_Debitur || "-",
@@ -123,7 +131,7 @@ export interface DonutDataItem {
 export async function getLgdProjectionDonutData(akad: string, periode: string): Promise<DonutDataItem[]> {
   try {
     const pool = await getPool();
-    
+
     // Pindahkan filter ke ON clause agar LEFT JOIN tetap mengembalikan semua lgd_method dari ms_ecl_akad_parameter
     let query = `
       select
@@ -136,11 +144,11 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
     const req = pool.request();
     req.input("PeriodeLaporan", periode);
 
-    if (akad && akad !== "ALL AKAD SYARIAH") {
+    if (akad && akad !== "ALL") {
       query += ` and b.Jenis_Akad=@Akad`;
       req.input("Akad", akad);
     }
-    
+
     query += `
       where a.lgd_method is not null
       group by a.lgd_method
@@ -151,14 +159,14 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
     // Calculate total to get percentages
     const rawData = qData.recordset;
     let totalKontrak = 0;
-    
+
     // Group by lgd_method
     const methodCounts: Record<string, number> = {};
-    
+
     rawData.forEach((row: any) => {
       const count = parseInt(row.Nomor_Kontrak, 10) || 0;
       const method = row.lgd_method;
-      
+
       if (!methodCounts[method]) {
         methodCounts[method] = 0;
       }
@@ -172,13 +180,13 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
     const donutData: DonutDataItem[] = Object.keys(methodCounts).map(method => {
       const count = methodCounts[method];
       const percentage = totalKontrak > 0 ? (count / totalKontrak) * 100 : 0;
-      
+
       const item = {
         name: method,
         value: parseFloat(percentage.toFixed(1)),
         fill: colors[colorIdx % colors.length]
       };
-      
+
       colorIdx++;
       return item;
     });
