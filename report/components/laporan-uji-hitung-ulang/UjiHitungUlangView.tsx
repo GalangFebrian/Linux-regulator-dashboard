@@ -38,7 +38,7 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
               MODUL EXPECTED CREDIT LOSS (PSAK 413 / IFRS 9 SYARIAH)
             </h3>
           </div>
-          
+
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
             <button
               onClick={handleExportExcel}
@@ -49,7 +49,7 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
             </button>
           </div>
         </div>
-        
+
         <div className="px-4 md:px-8">
           <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
         </div>
@@ -89,14 +89,14 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
               A. RINGKASAN EKSTRAKSI SAMPEL AUDIT
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-6">
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-slate-200">
                 <div className="flex flex-col gap-1">
-                  <span className="text-slate-500">Total Sampel Ditarik Secara Acak</span>
+                  <span className="text-slate-500">Total Sampel</span>
                   <span className="font-bold text-slate-800 text-lg">{ekstraksi?.totalSampelDitarik} Rekening</span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-slate-500">Total Ultimate EAD dari Sampel Terpilih</span>
+                  <span className="text-slate-500">Total Ultimate EAD</span>
                   <span className="font-bold text-slate-800 text-lg">{formatCurrency(ekstraksi?.totalUltimateEad || 0)}</span>
                 </div>
               </div>
@@ -125,13 +125,13 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
 
             </div>
           </div>
-          
+
           <div className="mb-6">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider border-l-[3px] border-[#00875A] pl-2 mb-3">
               B. RINCIAN SAMPEL AUDIT UJI PETIK (EXTRACTED VOUCHING)
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-8">
-              
+
               {sampelList?.map((sampel, idx) => (
                 <div key={idx} className="border border-slate-200 rounded-lg overflow-hidden">
                   <div className="bg-slate-100 border-b border-slate-200 p-3 font-bold text-slate-800">

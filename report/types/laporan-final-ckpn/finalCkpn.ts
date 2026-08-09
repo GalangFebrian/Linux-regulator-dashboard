@@ -35,6 +35,19 @@ export interface SampelAuditData {
   };
 }
 
+export interface FinalCkpnItem {
+  noRekening: string;
+  jenisAkad: string;
+  namaNasabah: string;
+  hariTunggakan: number;
+  osPokok: number;
+  ckpnIndividual: number;
+  adjustedNrv: number;
+  finalCkpn: number;
+  impactLabaRugi: number;
+  tglLaporan: string;
+}
+
 export interface ReportFinalCkpnData {
   meta?: {
     bankName?: string;
@@ -48,4 +61,5 @@ export interface ReportFinalCkpnData {
   };
   konsolidasiData: KonsolidasiPortofolioData;
   sampelAudit: SampelAuditData;
+  data?: FinalCkpnItem[];
 }

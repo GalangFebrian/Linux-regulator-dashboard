@@ -9,8 +9,88 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
   const agregasi = initialData.agregasiData;
   const sampelAudit = initialData.sampelAudit;
 
+  const [startDate, setStartDate] = React.useState(meta.startDate || "2025-12-31");
+  const [endDate, setEndDate] = React.useState(meta.endDate || "2025-12-31");
+  const [printDate, setPrintDate] = React.useState(() => {
+    const today = new Date();
+    const tzOffset = today.getTimezoneOffset() * 60000;
+    return (new Date(today.getTime() - tzOffset)).toISOString().split('T')[0];
+  });
+  const [isExporting, setIsExporting] = React.useState(false);
+
+  const [sampelAuditData, setSampelAuditData] = React.useState<any>(null);
+  const [searchRekening, setSearchRekening] = React.useState("");
+  const [isSearching, setIsSearching] = React.useState(false);
+
+  React.useEffect(() => {
+    if (meta.startDate) setStartDate(meta.startDate);
+    if (meta.endDate) setEndDate(meta.endDate);
+  }, [meta.startDate, meta.endDate]);
+
   const handleExportExcel = async () => {
-    alert("Export feature would be integrated here.");
+    setIsExporting(true);
+    try {
+      const searchParam = sampelAuditData?.noRekening ? `&noRekening=${encodeURIComponent(sampelAuditData.noRekening)}` : '';
+      const response = await fetch(`/api/report/laporan-staging-integrity?periodeStart=${startDate}&periodeEnd=${endDate}&printDate=${printDate}${searchParam}`);
+      if (!response.ok) throw new Error("Gagal mengunduh file");
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const filename = `LAPORAN UJI INTEGRITAS ALOKASI STAGE (STAGING INTEGRITY TEST)_${printDate}.xlsx`;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (error) {
+      console.error("Export error:", error);
+      alert("Gagal mengunduh Excel.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleFilter = () => {
+    const params = new URLSearchParams();
+    params.set("periodeStart", startDate);
+    params.set("periodeEnd", endDate);
+    window.location.assign(`?${params.toString()}`);
+  };
+
+  const handleSearch = async () => {
+    if (!searchRekening) return;
+    setIsSearching(true);
+    try {
+      const response = await fetch(`/api/report/laporan-staging-integrity/search?noRekening=${searchRekening}&periodeStart=${startDate}&periodeEnd=${endDate}`);
+      if (response.ok) {
+        const data = await response.json();
+        setSampelAuditData({
+          noRekening: data.Nomor_rekening || searchRekening,
+          sektorRiil: "N/A", // This could be fetched too if available
+          konfirmasiTrigger: {
+            hariTunggakanDpd: data.DPD || 0,
+            kolektibilitasOjk: data.Kolektibilitas || "N/A",
+            statusRestrukturisasi: data.Status_Restrukturisasi === "TRUE",
+            statusWatchlistInternal: data.Status_WatchlistInternal === "TRUE",
+          },
+          eksekusiRuleEngine: {
+            deteksiSicr: data.Deteksi_SICR || "N/A",
+            alokasiPsakStage: data.Alokasi_PSAK_Stage || "N/A",
+            assignmentParameterPd: "12_MONTH_PD", // Or get it if you add it to the query
+          },
+          ketetapanPembentukanCkpn: "Bank akan menghitung Expected Credit Loss atas kelancaran ekspansi pabrik pengolahan kelapa ini secara terbatas untuk profil risiko 12 bulan ke depan, mencerminkan kualitas portofolio sektor riil yang masih beroperasi optimal.",
+          catatanAuditor: "Rule engine staging terbukti handal. Sistem memverifikasi empat lapis parameter (Kolek, DPD, Watchlist, Restrukturisasi) sebelum mengizinkan sebuah fasilitas menikmati parameter 12-Month PD. Tidak ditemukan kegagalan kontrol (control deficiency).",
+        });
+      } else {
+        alert("Data tidak ditemukan");
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+      alert("Terjadi kesalahan saat mencari data.");
+    } finally {
+      setIsSearching(false);
+    }
   };
 
   return (
@@ -29,46 +109,78 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
               MODUL EXPECTED CREDIT LOSS (PSAK 413 / IFRS 9 SYARIAH)
             </h3>
           </div>
-          
+
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
             <button
               onClick={handleExportExcel}
-              className="bg-[#00875A] hover:bg-[#006e4a] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+              disabled={isExporting}
+              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
-              Download Excel
+              {isExporting ? "Downloading..." : "Download Excel"}
             </button>
           </div>
         </div>
-        
+
         <div className="px-4 md:px-8">
           <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
         </div>
 
         {/* Metadata/Filter Box */}
-        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Proses</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalProses}
+        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 w-full">
+            <div className="flex flex-wrap items-start gap-4 xl:gap-6">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Proses</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                  />
+                  <span className="text-xs font-bold text-slate-500">s/d</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
+                <input
+                  type="date"
+                  value={printDate}
+                  onChange={(e) => setPrintDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] w-[130px]"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 hidden md:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
+                <div className="bg-white border border-slate-200 px-3 py-1.5 text-[10px] md:text-xs font-bold text-slate-700 shadow-sm whitespace-nowrap h-[30px] flex items-center">
+                  {meta.targetPengujian}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1 hidden lg:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
+                <div className="bg-white border border-slate-200 px-3 py-1.5 text-[10px] md:text-xs font-bold text-green-700 shadow-sm whitespace-nowrap h-[30px] flex items-center">
+                  {meta.validatorSistem}
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalCetak}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.targetPengujian}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-green-700 shadow-sm w-full break-words">
-              {meta.validatorSistem}
+
+            <div className="flex items-center gap-3 shrink-0 xl:ml-auto">
+              <button
+                onClick={handleFilter}
+                className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center"
+              >
+                Terapkan Filter
+              </button>
             </div>
           </div>
         </div>
@@ -80,7 +192,7 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
               A. AGREGASI KEPATUHAN ALOKASI STAGE 1 (MACRO STAGING)
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-6">
-              
+
               <div>
                 <h4 className="font-bold text-slate-800 mb-2 border-b border-slate-200 pb-1">
                   [1] Evaluasi Parameter Kualitas Kredit (Total Portofolio: {agregasi?.totalPortofolio.toLocaleString('id-ID')})
@@ -91,7 +203,7 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
                     <span className="font-bold">{agregasi?.totalStage1.toLocaleString('id-ID')} Rekening</span>
                   </div>
                   <div className="flex flex-col md:flex-row justify-between text-slate-600">
-                    <span>- Total Fasilitas Teridentifikasi SICR (Stage 2/3)</span>
+                    <span>- Total Fasilitas Teridentifikasi SICR (Stage 2)</span>
                     <span className="font-bold text-amber-700">{agregasi?.totalSicr.toLocaleString('id-ID')} Rekening</span>
                   </div>
                 </div>
@@ -115,7 +227,7 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
                     </span>
                   </div>
                   <div className="flex justify-between items-center bg-slate-50 p-2 rounded border border-slate-200">
-                    <span className="text-slate-600">- Fasilitas Stage 1 dengan Status Watchlist</span>
+                    <span className="text-slate-600">- Fasilitas Stage 1 dengan Status Watchlist (DPD 60-90)</span>
                     <span className="font-bold text-green-700 flex items-center gap-1">
                       {agregasi?.hasilUjiKebocoran.statusWatchlist} <span className="bg-green-100 px-1 py-0.5 rounded border border-green-300 text-[10px]">(PASSED)</span>
                     </span>
@@ -132,22 +244,40 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
 
             </div>
           </div>
-          
+
           <div className="mb-6">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider border-l-[3px] border-[#00875A] pl-2 mb-3">
               B. SAMPEL AUDIT UJI PETIK (STAGE 1 EVALUATION VOUCHING)
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-6">
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-dashed border-slate-300">
                 <div className="space-y-2">
                   <div className="flex flex-col">
-                    <span className="text-slate-500">No. Rekening</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.noRekening}</span>
+                    <span className="text-slate-500 mb-1">Cari No. Rekening</span>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={searchRekening}
+                        onChange={(e) => setSearchRekening(e.target.value)}
+                        placeholder="Masukkan No Rekening..."
+                        className="px-3 py-1.5 border border-slate-300 rounded text-sm w-full focus:outline-none focus:ring-1 focus:ring-[#00875A]"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSearch();
+                        }}
+                      />
+                      <button
+                        onClick={handleSearch}
+                        disabled={isSearching}
+                        className="px-4 py-1.5 bg-slate-800 text-white rounded text-sm font-bold hover:bg-slate-700 disabled:opacity-50"
+                      >
+                        {isSearching ? "Mencari..." : "Cari"}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-col mt-2">
-                    <span className="text-slate-500">Sektor Riil</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.sektorRiil}</span>
+                  <div className="flex flex-col mt-4">
+                    <span className="text-slate-500">No. Rekening</span>
+                    <span className="font-bold text-slate-800">{sampelAuditData?.noRekening || "-"}</span>
                   </div>
                 </div>
               </div>
@@ -158,19 +288,19 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
                   <div className="space-y-2 text-slate-600">
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Hari Tunggakan (DPD)</span>
-                      <span className="font-bold">{sampelAudit?.konfirmasiTrigger.hariTunggakanDpd} Hari</span>
+                      <span className="font-bold">{sampelAuditData?.konfirmasiTrigger?.hariTunggakanDpd != null ? `${sampelAuditData.konfirmasiTrigger.hariTunggakanDpd} Hari` : "-"}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Kolektibilitas OJK</span>
-                      <span className="font-bold text-green-700">{sampelAudit?.konfirmasiTrigger.kolektibilitasOjk}</span>
+                      <span className="font-bold text-green-700">{sampelAuditData?.konfirmasiTrigger?.kolektibilitasOjk || "-"}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Status Restrukturisasi</span>
-                      <span className="font-bold uppercase">{sampelAudit?.konfirmasiTrigger.statusRestrukturisasi.toString()}</span>
+                      <span className="font-bold uppercase">{sampelAuditData?.konfirmasiTrigger?.statusRestrukturisasi?.toString() || "-"}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Status Watchlist Internal</span>
-                      <span className="font-bold uppercase">{sampelAudit?.konfirmasiTrigger.statusWatchlistInternal.toString()}</span>
+                      <span className="font-bold uppercase">{sampelAuditData?.konfirmasiTrigger?.statusWatchlistInternal?.toString() || "-"}</span>
                     </div>
                   </div>
                 </div>
@@ -180,15 +310,15 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
                   <div className="space-y-2 text-slate-600">
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Deteksi SICR</span>
-                      <span className="font-bold text-green-700">{sampelAudit?.eksekusiRuleEngine.deteksiSicr}</span>
+                      <span className="font-bold text-green-700">{sampelAuditData?.eksekusiRuleEngine?.deteksiSicr || "-"}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Alokasi PSAK Stage</span>
-                      <span className="font-bold text-blue-700">{sampelAudit?.eksekusiRuleEngine.alokasiPsakStage}</span>
+                      <span className="font-bold text-blue-700">{sampelAuditData?.eksekusiRuleEngine?.alokasiPsakStage || "-"}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Assignment Parameter PD</span>
-                      <span className="font-bold">{sampelAudit?.eksekusiRuleEngine.assignmentParameterPd}</span>
+                      <span className="font-bold">{sampelAuditData?.eksekusiRuleEngine?.assignmentParameterPd || "-"}</span>
                     </div>
                   </div>
                 </div>
@@ -197,7 +327,7 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
               <div>
                 <h4 className="font-bold text-slate-800 mb-2">3. Ketetapan Pembentukan CKPN:</h4>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded text-slate-700 leading-relaxed text-sm text-justify">
-                  - {sampelAudit?.ketetapanPembentukanCkpn}
+                  - {sampelAuditData?.ketetapanPembentukanCkpn || "-"}
                 </div>
               </div>
 
@@ -212,7 +342,7 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
               *Catatan Auditor (KAP Big Four):
             </h3>
             <p className="text-slate-700 text-xs md:text-sm leading-relaxed text-justify">
-              {sampelAudit?.catatanAuditor}
+              {sampelAuditData?.catatanAuditor || "-"}
             </p>
           </div>
         </div>

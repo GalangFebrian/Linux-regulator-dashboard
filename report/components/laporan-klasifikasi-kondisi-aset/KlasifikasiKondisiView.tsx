@@ -15,6 +15,7 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
   const [startDate, setStartDate] = React.useState(meta.startDate || "2025-12-31");
   const [endDate, setEndDate] = React.useState(meta.endDate || "2025-12-31");
   const [printDate, setPrintDate] = React.useState("2026-08-06");
+  const [isExporting, setIsExporting] = React.useState(false);
 
   React.useEffect(() => {
     if (meta.startDate) setStartDate(meta.startDate);
@@ -38,7 +39,36 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
   };
 
   const handleExportExcel = async () => {
-    alert("Export feature would be integrated here.");
+    setIsExporting(true);
+    try {
+      const response = await fetch(`/api/report/laporan-klasifikasi-kondisi-aset?periodeStart=${startDate}&periodeEnd=${endDate}`);
+      if (!response.ok) throw new Error("Gagal mengunduh file");
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      
+      const disposition = response.headers.get("Content-Disposition");
+      let filename = `Laporan_Klasifikasi_Kondisi_Aset.xlsx`;
+      if (disposition && disposition.indexOf("attachment") !== -1) {
+        const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+        const matches = filenameRegex.exec(disposition);
+        if (matches != null && matches[1]) { 
+          filename = matches[1].replace(/['"]/g, "");
+        }
+      }
+      
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (error) {
+      console.error("Export error:", error);
+      alert("Gagal mengunduh Excel.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -61,10 +91,11 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
             <button
               onClick={handleExportExcel}
-              className="bg-[#00875A] hover:bg-[#006e4a] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+              disabled={isExporting}
+              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
-              Download Excel
+              {isExporting ? "Downloading..." : "Download Excel"}
             </button>
           </div>
         </div>

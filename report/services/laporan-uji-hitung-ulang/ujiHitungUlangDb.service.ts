@@ -18,7 +18,7 @@ export async function getLaporanUjiHitungUlangFromDB(): Promise<ReportUjiHitungU
       bankName: bankName,
       tanggalPenarikanData: "07 Agustus 2026 (Cut-off: 31 Juli 2026)",
       penggunaEkstraksi: "Auditor Eksternal (KAP Big Four)",
-      metodePengujian: "100 Random Sampling & Manual Math Verification",
+      metodePengujian: "Manual Math Verification",
       toleransiSelisih: "Rp 0.00 (Zero-Variance Check)",
       wormSignature: "audit-extract-20260731-samp100-var0.00-ok",
     },

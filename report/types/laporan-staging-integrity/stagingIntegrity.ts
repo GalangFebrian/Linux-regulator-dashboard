@@ -36,6 +36,8 @@ export interface ReportStagingIntegrityData {
     targetPengujian?: string;
     validatorSistem?: string;
     wormSignature?: string;
+    startDate?: string;
+    endDate?: string;
   };
   agregasiData: AgregasiKepatuhanData;
   sampelAudit: SampelAuditData;

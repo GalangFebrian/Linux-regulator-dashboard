@@ -1,15 +1,40 @@
 "use client";
 
 import React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ReportKepatuhanSyariahData } from "@/report/types/laporan-kepatuhan-syariah/kepatuhanSyariah";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
 
 export default function KepatuhanSyariahView({ initialData }: { initialData: ReportKepatuhanSyariahData }) {
   const meta = initialData.meta || {};
   const data = initialData.data || [];
 
-  const formatMiliar = (num: number) => {
-    return `Rp ${(num / 1000000000).toFixed(2)} Milyar`;
+  const formatRupiah = (num: number) => {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(num || 0);
+  };
+
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [startDate, setStartDate] = React.useState(meta.startDate || "2026-07-31");
+  const [endDate, setEndDate] = React.useState(meta.endDate || "2026-07-31");
+  const [printDate, setPrintDate] = React.useState(new Date().toISOString().split("T")[0]);
+
+  React.useEffect(() => {
+    if (meta.startDate) setStartDate(meta.startDate);
+    if (meta.endDate) setEndDate(meta.endDate);
+  }, [meta.startDate, meta.endDate]);
+
+  const handleFilter = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("periodeStart", startDate);
+    params.set("periodeEnd", endDate);
+    router.push(`?${params.toString()}`);
   };
 
   const handleExportExcel = async () => {
@@ -48,23 +73,58 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
       </div>
 
       {/* Metadata/Filter Box */}
-      <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
-          <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-            {meta.tanggalPosisiData || "31 Juli 2026"}
+      <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
+          <div className="flex flex-wrap items-start gap-4 lg:gap-6">
+            
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                />
+                <span className="text-xs font-bold text-slate-500">s/d</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={printDate}
+                  onChange={(e) => setPrintDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1 hidden md:flex">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Distribusi</span>
+              <div className="bg-white border border-slate-300 px-3 py-1.5 rounded text-[10px] md:text-xs font-bold text-slate-700 shadow-sm whitespace-nowrap">
+                {meta.distribusi || "Direktur Manajemen Risiko, Dewan Pengawas Syariah (DPS)"}
+              </div>
+            </div>
+
           </div>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
-          <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-            {meta.tanggalCetak || "06 Agustus 2026"}
-          </div>
-        </div>
-        <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-1">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Distribusi</span>
-          <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-            {meta.distribusi || "Direktur Manajemen Risiko, Dewan Pengawas Syariah (DPS)"}
+
+          <div className="flex items-center gap-3 shrink-0 ml-auto">
+            <button
+              onClick={handleFilter}
+              className="bg-slate-800 hover:bg-slate-700 text-white px-6 py-2 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full lg:w-auto"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              Terapkan Filter
+            </button>
           </div>
         </div>
       </div>
@@ -110,9 +170,9 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
                         </td>
                         <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 whitespace-nowrap">{item.kategoriPelanggaran}</td>
                         <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-center font-bold">{item.jumlahAset}</td>
-                        <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">{formatMiliar(item.inputNrv)}</td>
-                        <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right font-bold text-red-600">{formatMiliar(item.penaltiSyariah)}</td>
-                        <td className="px-3 py-2 md:px-4 md:py-2 text-right font-bold text-[#00875A]">{formatMiliar(item.cleansedNrv)}</td>
+                        <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">{formatRupiah(item.inputNrv)}</td>
+                        <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right font-bold text-red-600">{formatRupiah(item.penaltiSyariah)}</td>
+                        <td className="px-3 py-2 md:px-4 md:py-2 text-right font-bold text-[#00875A]">{formatRupiah(item.cleansedNrv)}</td>
                       </tr>
                     );
                   })
@@ -128,13 +188,13 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
                     {data.reduce((acc, curr) => acc + curr.jumlahAset, 0)}
                   </td>
                   <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">
-                    {formatMiliar(data.reduce((acc, curr) => acc + curr.inputNrv, 0))}
+                    {formatRupiah(data.reduce((acc, curr) => acc + curr.inputNrv, 0))}
                   </td>
                   <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right text-red-600">
-                    {formatMiliar(data.reduce((acc, curr) => acc + curr.penaltiSyariah, 0))}
+                    {formatRupiah(data.reduce((acc, curr) => acc + curr.penaltiSyariah, 0))}
                   </td>
                   <td className="px-3 py-2 md:px-4 md:py-2 text-right text-[#00875A]">
-                    {formatMiliar(data.reduce((acc, curr) => acc + curr.cleansedNrv, 0))}
+                    {formatRupiah(data.reduce((acc, curr) => acc + curr.cleansedNrv, 0))}
                   </td>
                 </tr>
               </tbody>

@@ -28,6 +28,8 @@ export interface ReportBiayaRestorasiUjrahData {
     tanggalCetak?: string;
     parameterThreshold?: string;
     wormSignature?: string;
+    startDate?: string;
+    endDate?: string;
   };
   kelayakanData: RestorasiKelayakanData[];
   sampleAudit: RestorasiSampleAuditData;

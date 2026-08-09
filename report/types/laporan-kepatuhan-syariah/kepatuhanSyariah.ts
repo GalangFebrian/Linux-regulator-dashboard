@@ -5,6 +5,7 @@ export interface KepatuhanSyariahData {
   inputNrv: number;
   penaltiSyariah: number;
   cleansedNrv: number;
+  tanggalLaporan?: string;
 }
 
 export interface ReportKepatuhanSyariahData {
@@ -14,6 +15,8 @@ export interface ReportKepatuhanSyariahData {
     tanggalCetak?: string;
     distribusi?: string;
     wormSignature?: string;
+    startDate?: string;
+    endDate?: string;
   };
   data: KepatuhanSyariahData[];
 }

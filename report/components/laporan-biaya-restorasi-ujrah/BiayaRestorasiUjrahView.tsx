@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ReportBiayaRestorasiUjrahData } from "@/report/types/laporan-biaya-restorasi-ujrah/biayaRestorasiUjrah";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -17,6 +18,20 @@ export default function BiayaRestorasiUjrahView({ initialData }: { initialData: 
   const meta = initialData.meta || {};
   const kelayakanData = initialData.kelayakanData || [];
   const sampleAudit = initialData.sampleAudit;
+
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [startDate, setStartDate] = useState(meta.startDate || "");
+  const [endDate, setEndDate] = useState(meta.endDate || "");
+  const [printDate, setPrintDate] = useState(meta.tanggalCetak || new Date().toISOString().split("T")[0]);
+
+  const handleFilter = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (startDate) params.set("periodeStart", startDate);
+    if (endDate) params.set("periodeEnd", endDate);
+    router.push(`?${params.toString()}`);
+  };
 
   const handleExportExcel = async () => {
     alert("Export feature would be integrated here.");
@@ -60,24 +75,55 @@ export default function BiayaRestorasiUjrahView({ initialData }: { initialData: 
         </div>
 
         {/* Metadata/Filter Box */}
-        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 flex flex-col xl:flex-row xl:items-end gap-4 xl:gap-6">
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalPosisiData}
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+              Tanggal Posisi Data
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="bg-white border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-[#00875A] w-[130px]"
+              />
+              <span className="text-xs text-slate-500 font-bold">s/d</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="bg-white border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-[#00875A] w-[130px]"
+              />
             </div>
           </div>
+          
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalCetak}
-            </div>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+              Tanggal Cetak
+            </span>
+            <input
+              type="date"
+              value={printDate}
+              onChange={(e) => setPrintDate(e.target.value)}
+              className="bg-white border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-[#00875A] w-[130px]"
+            />
           </div>
-          <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-1">
+
+          <div className="flex flex-col gap-1">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Parameter Threshold</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
+            <div className="bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm truncate h-[30px] flex items-center w-max">
               {meta.parameterThreshold}
             </div>
+          </div>
+
+          <div className="flex flex-col gap-1 justify-end xl:ml-auto">
+            <button
+              onClick={handleFilter}
+              className="bg-slate-800 hover:bg-slate-700 text-white px-5 py-1.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 h-[30px] whitespace-nowrap"
+            >
+              <Filter className="w-3 h-3" />
+              Terapkan Filter
+            </button>
           </div>
         </div>
 
