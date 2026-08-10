@@ -1,0 +1,13 @@
+RequestError: Column 'LGD_CashRecovery_Rate_Temp.jenisAkad' is invalid in the select list because it is not contained in either an aggregate function or the GROUP BY clause.
+RequestError: Column 'LGD_CashRecovery_Rate_Temp.jenisAkad' is invalid in the select list because it is not contained in either an aggregate function or the GROUP BY clause.
+    at handleError (D:\Project Aplikasi\PSAK413\regulator-dashboard\.next\dev\server\chunks\ssr\node_modules_mssql_1d59c708._.js:3540:23)
+    at Connection.emit (node:events:519:28)
+    at Connection.emit (D:\Project Aplikasi\PSAK413\regulator-dashboard\.next\dev\server\chunks\ssr\node_modules_tedious_lib_connection_acf05ab9.js:909:22)
+    at RequestTokenHandler.onErrorMessage (D:\Project Aplikasi\PSAK413\regulator-dashboard\.next\dev\server\chunks\ssr\node_modules_tedious_lib_token_da8e0bcd._.js:2068:25)
+    at Readable.<anonymous> (D:\Project Aplikasi\PSAK413\regulator-dashboard\.next\dev\server\chunks\ssr\node_modules_tedious_lib_token_da8e0bcd._.js:1770:39)
+    at Readable.emit (node:events:519:28)
+    at addChunk (node:internal/streams/readable:559:12)
+    at readableAddChunkPushObjectMode (node:internal/streams/readable:536:3)
+    at Readable.push (node:internal/streams/readable:391:5)
+    at nextAsync (node:internal/streams/from:194:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)

@@ -8,6 +8,7 @@ export interface AkadItem {
 export interface LgdProjectionFilterData {
   posisiData: string;
   akadList: AkadItem[];
+  namaBank: string;
 }
 
 export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData> {
@@ -40,28 +41,45 @@ export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData
       akadList.unshift({ sandi: "ALL", keterangan: "ALL AKAD SYARIAH" });
     }
 
+    // Fetch Nama Bank
+    let namaBank = "PT MADANI INTELSYSDATA"; // Fallback
+    try {
+      const qBank = await pool.request().query(`select KETERANGAN from Ref_NamaBank`);
+      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
+        namaBank = qBank.recordset[0].KETERANGAN;
+      }
+    } catch (e) {
+      console.error("Failed to fetch Ref_NamaBank:", e);
+    }
+
     return {
       posisiData,
-      akadList
+      akadList,
+      namaBank
     };
   } catch (error) {
     console.error("Failed to fetch LGD Projection filters:", error);
     return {
       posisiData: "31-Jul-2026",
-      akadList: [{ sandi: "ALL", keterangan: "ALL AKAD SYARIAH" }]
+      akadList: [{ sandi: "ALL", keterangan: "ALL AKAD SYARIAH" }],
+      namaBank: "PT MADANI INTELSYSDATA"
     };
   }
 }
 
 export interface WatchlistItem {
   cif: string;
-  nama: string;
-  deskripsi: string;
-  ead: string;
-  metode: string;
-  proyeksi: string;
+  nomorRekening: string;
+  segmen: string;
+  exposureAtDefault: string;
+  currentExposure: string;
+  cashRecovery: string;
+  collateralRecovery: string;
+  lgdCashRecovery: string;
+  lgdCollateralRecovery: string;
+  lgdBeforeUnsecuredFloor: string;
+  lgdFinal: string;
   status: string;
-  isAlert: boolean;
 }
 
 export interface ExecutiveSummaryData {
@@ -77,93 +95,34 @@ export async function getLgdProjectionExecutiveSummary(akad: string, periode: st
     const req = pool.request();
     req.input("PeriodeLaporan", periode);
 
-    let akadFilterOuter = "";
-    let akadFilterInner = "";
+    let akadFilter = "";
+    let akadFilterAlert = "";
     if (akad && akad !== "ALL") {
-      akadFilterOuter = "and a.Jenis_Akad=@Akad";
-      akadFilterInner = "and Jenis_Akad=@Akad";
+      akadFilter = "and Jenis_Akad=@Akad";
+      akadFilterAlert = "and jenisAkad=@Akad";
       req.input("Akad", akad);
     }
 
-    const queryEad = `
-      select sum(TOTAL_EAD) as TOTAL_EAD from (
-        select
-        SUM(BakiDebet_Used_Unused) as TOTAL_EAD
-        ,a.Jenis_Akad
-        ,a.Tanggal_Laporan
-        from EAD_For_Loan a
-        left join LGD_Calculation_Detail b on a.Nomor_Rekening = b.nomorRekening
-        left join ms_ecl_akad_parameter c on a.Jenis_Akad = c.akad_code
-        where a.Tanggal_Laporan=@PeriodeLaporan ${akadFilterOuter}
-        group by a.Jenis_Akad,a.Tanggal_Laporan
-      ) as t
+    const querySummary = `
+      select 
+       sum(start_default_balance) as Total_EAD_Default 
+      ,(sum(start_default_balance-(cash_payment_recovery+collateral_recovery)) / nullif(sum(start_default_balance), 0)) * 100 as Projected_AVG_LGD
+      ,sum(start_default_balance-(cash_payment_recovery+collateral_recovery)) as Total_Projected_Loss
+      from LGD_Calculation
+      where Tanggal_Laporan=@PeriodeLaporan ${akadFilter}
     `;
 
-    const qDataEad = await req.query(queryEad);
-    const totalEad = qDataEad.recordset.length > 0 ? (parseFloat(qDataEad.recordset[0].TOTAL_EAD) || 0) : 0;
+    const qDataSummary = await req.query(querySummary);
+    const summaryRow = qDataSummary.recordset.length > 0 ? qDataSummary.recordset[0] : {};
 
-    let akadInnerSelect = "Jenis_Akad, ";
-    let akadJoin = "and a.Jenis_Akad = d.Jenis_Akad";
-    let akadGroup = "a.Jenis_Akad, ";
-
-    if (akad === "ALL") {
-      akadInnerSelect = "";
-      akadJoin = "";
-      akadGroup = "";
-    }
-
-    const queryLgd = `
-      select sum(PROJECTED_AVG_LGD) as PROJECTED_AVG_LGD from (
-        select 
-        CASE WHEN a.Stage='2' THEN (convert(float,COUNT(*)) / convert(float,Total_RekEAD)) * 100 END AS PROJECTED_AVG_LGD
-        ,${akadGroup}a.Tanggal_Laporan
-        from EAD_For_Loan a
-        left join LGD_Calculation_Detail b on a.Nomor_Rekening = b.nomorRekening
-        left join ms_ecl_akad_parameter c on a.Jenis_Akad = c.akad_code
-        inner join (
-           select COUNT(*) as Total_RekEAD , ${akadInnerSelect} Tanggal_Laporan 
-           from EAD_For_Loan 
-           where Tanggal_Laporan=@PeriodeLaporan ${akadFilterInner} 
-           group by ${akadInnerSelect} Tanggal_Laporan
-        ) d on a.Tanggal_Laporan = d.Tanggal_Laporan ${akadJoin}
-        where a.Tanggal_Laporan=@PeriodeLaporan ${akadFilterOuter}
-        group by ${akadGroup}a.Tanggal_Laporan,a.Stage,Total_RekEAD
-      ) a where PROJECTED_AVG_LGD is not null
-    `;
-
-    const qDataLgd = await req.query(queryLgd);
-    const projectedAvgLgd = qDataLgd.recordset.length > 0 ? (parseFloat(qDataLgd.recordset[0].PROJECTED_AVG_LGD) || 0) : 0;
-
-    const queryLoss = `
-      select sum(TOTAL_PROJECTED_LOSS) as TOTAL_PROJECTED_LOSS from (
-        select 
-        CASE WHEN a.Stage='2' THEN SUM(a.BakiDebet_Used_Unused) END AS TOTAL_PROJECTED_LOSS
-        ,a.Tanggal_Laporan
-        from EAD_For_Loan a
-        left join LGD_Calculation_Detail b on a.Nomor_Rekening = b.nomorRekening
-        left join ms_ecl_akad_parameter c on a.Jenis_Akad = c.akad_code
-        where a.Tanggal_Laporan=@PeriodeLaporan ${akadFilterOuter}
-        group by a.Tanggal_Laporan,a.Stage
-      ) a where TOTAL_PROJECTED_LOSS is not null
-    `;
-
-    const qDataLoss = await req.query(queryLoss);
-    const totalProjectedLoss = qDataLoss.recordset.length > 0 ? (parseFloat(qDataLoss.recordset[0].TOTAL_PROJECTED_LOSS) || 0) : 0;
-
-    let akadFilterAlert = "";
-    if (akad && akad !== "ALL") {
-      akadFilterAlert = "and a.jenisAkad=@Akad";
-    }
+    const totalEad = parseFloat(summaryRow.Total_EAD_Default) || 0;
+    const projectedAvgLgd = parseFloat(summaryRow.Projected_AVG_LGD) || 0;
+    const totalProjectedLoss = parseFloat(summaryRow.Total_Projected_Loss) || 0;
 
     const queryAlert = `
-      select sum(UNSECURED_FLOOR_ALERT) as UNSECURED_FLOOR_ALERT from (
-        select
-        count(*) as UNSECURED_FLOOR_ALERT
-        ,a.tanggalLaporan
-        from LGD_Calculation_Detail a
-        where LGDRate <= base_lgd_unsecured and a.tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
-        group by a.tanggalLaporan
-      ) as t
+      select count(*) as UNSECURED_FLOOR_ALERT 
+      from LGD_Calculation_Detail 
+      where LGDRate<base_lgd_unsecured and tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
     `;
 
     const qDataAlert = await req.query(queryAlert);
@@ -184,60 +143,58 @@ export async function getLgdProjectionExecutiveSummary(akad: string, periode: st
 export async function getLgdProjectionWatchlist(akad: string, periode: string): Promise<WatchlistItem[]> {
   try {
     const pool = await getPool();
-
-    // Map "ALL AKAD SYARIAH" to a null/empty filter or handle it in the query
-    let query = `
-      select 
-      a.Nomor_Rekening
-      ,b.Nama_Debitur 
-      ,b.Parameter_1 as Deskripsi
-      ,a.BakiDebet_Used_Unused as EAD
-      ,c.lgd_method as Metode_LGD
-      ,d.LGD * 100 as Proyeksi_LGD
-      ,a.Stage as Status
-      ,a.Jenis_Akad
-      ,a.Tanggal_Laporan
-      from EAD_For_Loan a
-      left join kredit b on a.Nomor_Rekening = b.Nomor_rekening 
-      left join ms_ecl_akad_parameter c on a.Jenis_Akad = c.akad_code
-      left join LGD_Calculation d on a.Jenis_Akad = d.Jenis_Akad and a.Segmen = d.segmen
-      where a.Bucket='4' and a.Tanggal_Laporan=@PeriodeLaporan
-    `;
-
     const req = pool.request();
     req.input("PeriodeLaporan", periode);
 
+    let query = `
+      select cifNo
+      ,nomorRekening
+      ,c.name as segmen
+      ,startDefaultBalance as Exposure_at_Default
+      ,evaluationDateBalance as Current_Exposure
+      ,pv_cash_recovery as Cash_Recovery
+      ,pv_collateral_recovery as Collateral_Recovery
+      ,LGDcashRecoveryRate as LGD_Cash_Recovery
+      ,LGDcollateralRecoveryRate as LGD_Collateral_Recovery
+      ,LGDRate as LGD_Before_Usecured_Floor
+      ,LGDFinalRate as LGD_Final
+      ,ISNULL(b.Stage,'2') Stage
+      from LGD_Calculation_Detail a
+      left join Kredit b on a.nomorRekening=b.Nomor_rekening
+      left join (select * from segment where KodeForm='LGD') c on a.segmen = c.id
+      where tanggalLaporan=@PeriodeLaporan 
+    `;
+
     if (akad && akad !== "ALL") {
-      query += ` and a.Jenis_Akad=@Akad`;
+      query += ` and a.jenisAkad=@Akad`;
       req.input("Akad", akad);
     }
 
     const qData = await req.query(query);
 
     return qData.recordset.map((row: any) => {
-      const proyVal = parseFloat(row.Proyeksi_LGD) || 0;
-
-      // Mengambil nilai EAD apa adanya sesuai instruksi ("ambil nilai apa ada nya saja")
-      // Menambahkan formatting angka yang rapi (misal: 1,000,000) atau biarkan original
-      const eadRaw = parseFloat(row.EAD) || 0;
-
       return {
-        cif: row.Nomor_Rekening || "-",
-        nama: row.Nama_Debitur || "-",
-        deskripsi: row.Deskripsi || "-",
-        ead: row.EAD ? `Rp ${eadRaw.toLocaleString('id-ID')}` : "-",
-        metode: row.Metode_LGD || "-",
-        proyeksi: `${proyVal.toFixed(1)}%`,
-        status: `Stage ${row.Status || 1}`,
-        isAlert: row.Metode_LGD === "Unsecured Floor" // Example logic based on mock
+        cif: row.cifNo || "-",
+        nomorRekening: row.nomorRekening || "-",
+        segmen: row.segmen || "-",
+        exposureAtDefault: `Rp ${(parseFloat(row.Exposure_at_Default) || 0).toLocaleString('id-ID')}`,
+        currentExposure: `Rp ${(parseFloat(row.Current_Exposure) || 0).toLocaleString('id-ID')}`,
+        cashRecovery: `Rp ${(parseFloat(row.Cash_Recovery) || 0).toLocaleString('id-ID')}`,
+        collateralRecovery: `Rp ${(parseFloat(row.Collateral_Recovery) || 0).toLocaleString('id-ID')}`,
+        lgdCashRecovery: `${((parseFloat(row.LGD_Cash_Recovery) || 0) * 100).toFixed(2)}%`,
+        lgdCollateralRecovery: `${((parseFloat(row.LGD_Collateral_Recovery) || 0) * 100).toFixed(2)}%`,
+        lgdBeforeUnsecuredFloor: `${((parseFloat(row.LGD_Before_Usecured_Floor) || 0) * 100).toFixed(2)}%`,
+        lgdFinal: `${((parseFloat(row.LGD_Final) || 0) * 100).toFixed(2)}%`,
+        status: `Stage ${row.Stage || 1}`
       };
     });
 
   } catch (error) {
     console.error("Failed to fetch LGD Watchlist data:", error);
-    return []; // Return empty if error
+    return [];
   }
 }
+
 
 export interface DonutDataItem {
   name: string;
@@ -245,81 +202,104 @@ export interface DonutDataItem {
   fill: string;
 }
 
-export async function getLgdProjectionDonutData(akad: string, periode: string): Promise<DonutDataItem[]> {
+export interface DonutChartsData {
+  metodeLgd: DonutDataItem[];
+  komponenPengurang: DonutDataItem[];
+}
+
+export async function getLgdProjectionDonutData(akad: string, periode: string): Promise<DonutChartsData> {
   try {
     const pool = await getPool();
-
-    // Pindahkan filter ke ON clause agar LEFT JOIN tetap mengembalikan semua lgd_method dari ms_ecl_akad_parameter
-    let query = `
-      select
-      a.lgd_method
-      ,count(b.Nomor_Rekening) as Nomor_Kontrak
-      ,b.Jenis_Akad
-      ,b.Tanggal_Laporan
-      from ms_ecl_akad_parameter a
-      left join EAD_For_Loan b on a.akad_code = b.Jenis_Akad and b.Tanggal_Laporan=@PeriodeLaporan
-    `;
-
     const req = pool.request();
     req.input("PeriodeLaporan", periode);
 
+    let akadFilterAlert = "";
     if (akad && akad !== "ALL") {
-      query += ` and b.Jenis_Akad=@Akad`;
+      akadFilterAlert = "and jenisAkad=@Akad";
       req.input("Akad", akad);
     }
 
-    query += `
-      where a.lgd_method is not null
-      group by a.lgd_method, b.Jenis_Akad, b.Tanggal_Laporan
+    const query1 = `
+      select 
+      b.lgd_method as Flag
+      ,count(*) Jml
+      from LGD_Calculation_Detail a
+      left join ms_ecl_akad_parameter b on a.jenisAkad=b.akad_code
+      where tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+      group by lgd_method
     `;
 
-    const qData = await req.query(query);
+    const qData1 = await req.query(query1);
+    const rawData1 = qData1.recordset;
 
-    // Calculate total to get percentages
-    const rawData = qData.recordset;
-    let totalKontrak = 0;
+    let total1 = 0;
+    rawData1.forEach((row: any) => total1 += (parseInt(row.Jml, 10) || 0));
 
-    // Group by lgd_method
-    const methodCounts: Record<string, number> = {};
+    const colors = ["#10b981", "#3b82f6", "#f59e0b", "#ec4899", "#6366f1", "#38bdf8", "#ef4444"];
 
-    rawData.forEach((row: any) => {
-      const count = parseInt(row.Nomor_Kontrak, 10) || 0;
-      const method = row.lgd_method;
-
-      if (!methodCounts[method]) {
-        methodCounts[method] = 0;
-      }
-      methodCounts[method] += count;
-      totalKontrak += count;
-    });
-
-    const colors = ["#3b82f6", "#10b981", "#059669", "#6366f1", "#ec4899", "#38bdf8", "#f59e0b"];
+    const metodeLgd: DonutDataItem[] = [];
     let colorIdx = 0;
-
-    const donutData: DonutDataItem[] = Object.keys(methodCounts).map(method => {
-      const count = methodCounts[method];
-      const percentage = totalKontrak > 0 ? (count / totalKontrak) * 100 : 0;
-
-      const item = {
-        name: method,
-        value: parseFloat(percentage.toFixed(1)),
-        fill: colors[colorIdx % colors.length]
-      };
-
-      colorIdx++;
-      return item;
+    rawData1.forEach((row: any) => {
+      const jml = parseInt(row.Jml, 10) || 0;
+      const percentage = total1 > 0 ? (jml / total1) * 100 : 0;
+      const value = parseFloat(percentage.toFixed(2));
+      if (value > 0) {
+        metodeLgd.push({
+          name: row.Flag || "UNSECURED_FLOOR",
+          value,
+          fill: colors[colorIdx % colors.length]
+        });
+        colorIdx++;
+      }
     });
 
-    // If totalKontrak is 0, we can return empty or mock data. Let's return the empty/calculated array.
-    return donutData.sort((a, b) => b.value - a.value);
+    const query2 = `
+      select 'CASH RECOVERY' as Flag, sum(pv_cash_recovery) as Jml from LGD_Calculation_Detail where Flag like '%Cash%' and tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+      union all
+      select 'COLLATERAL RECOVERY' as Flag, sum(pv_cash_recovery) as Jml from LGD_Calculation_Detail where Flag like '%Collateral%' and tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+    `;
 
+    const qData2 = await req.query(query2);
+    const rawData2 = qData2.recordset;
+
+    let total2 = 0;
+    rawData2.forEach((row: any) => {
+      if (row.Flag) {
+        total2 += (parseFloat(row.Jml) || 0);
+      }
+    });
+
+    const komponenPengurang: DonutDataItem[] = [];
+    colorIdx = 0;
+    rawData2.forEach((row: any) => {
+      if (row.Flag) {
+        const jml = parseFloat(row.Jml) || 0;
+        const percentage = total2 > 0 ? (jml / total2) * 100 : 0;
+        const value = parseFloat(percentage.toFixed(2));
+        if (value > 0) {
+          komponenPengurang.push({
+            name: row.Flag,
+            value,
+            fill: colors[colorIdx % colors.length]
+          });
+          colorIdx++;
+        }
+      }
+    });
+
+    return {
+      metodeLgd: metodeLgd.sort((a, b) => b.value - a.value),
+      komponenPengurang: komponenPengurang.sort((a, b) => b.value - a.value)
+    };
   } catch (error) {
     console.error("Failed to fetch LGD Donut data:", error);
-    return [];
+    return { metodeLgd: [], komponenPengurang: [] };
   }
 }
+
 export interface ChartBData {
   ead: number;
+  eadCashRecovery: number;
   cashRecovery: number;
   selisihCashRecovery: number;
   collateralRecovery: number;
@@ -337,30 +317,30 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
     const akadFilterCash = (akad && akad !== "ALL") ? `and jenisAkad=@Akad` : "";
 
     let query = `
-      ;with Simulasi as (
-      select
-      SUM(Baki_Debet) as EAD_Collateral
-      ,SUM(Net_Agunan) as Collateral_Recovery
-      ,SUM(Baki_Debet)-SUM(Net_Agunan) as Selisih_Collateral
-      ,SUM(Baki_Debet) as EAD_DirectCost_Haircut
-      ,SUM(isnull(Nominal_Haircut,0) + isnull(Nominal_Biaya,0)) as DirectCost_Haircut
-      ,SUM(Baki_Debet) - (SUM(isnull(Nominal_Haircut,0) + isnull(Nominal_Biaya,0))) as Selisih_DirectCost_Haircut
-      ,SUM(Baki_Debet) as EAD_Asuransi
-      ,SUM(Nominal_Asuransi) as Asuransi
-      ,SUM(Baki_Debet) - SUM(isnull(Nominal_Asuransi,0)) as Selisih_Asuransi
-      from LGD_Collateral_Recovery
-      where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
-      )
-      ,Simulasi_Cash_Recovery as (
-      select
-      SUM(startDefaultBalance) as EAD_CashRecovery
-      ,SUM(evaluationDateBalance) as Cash_Recovery
-      ,sum(cashPaymentRecovery) as Selisih_CashRecovery
-      from LGD_CashRecovery_Rate_Temp
-      where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
-      )
-      
-      select * from Simulasi, Simulasi_Cash_Recovery
+      select 
+       sum(isnull(start_default_balance,0)) as Total_EAD_Default 
+      ,sum(isnull(cash_payment_recovery,0)) as Recovery
+      ,sum(isnull(start_default_balance,0)-isnull(cash_payment_recovery,0)) as Selisih
+      ,'CASH RECOVERY' Flag
+      from LGD_Calculation where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
+
+      union all
+
+      select 
+       sum(isnull(original_currency,0)) as Total_EAD_Default 
+      ,sum(isnull(collateral_recovery,0)) as Recovery
+      ,sum(isnull(original_currency,0)-isnull(collateral_recovery,0)) as Selisih
+      ,'COLLATERAL RECOVERY' Flag
+      from LGD_Calculation where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
+
+      union all
+
+      select 
+       sum(isnull(original_currency,0)) as Total_EAD_Default 
+      ,sum(isnull(insurance_recovery,0)) as Recovery
+      ,sum(isnull(original_currency,0)-isnull(insurance_recovery,0)) as Selisih
+      ,'SERVICE PROVIDER' Flag
+      from LGD_Calculation where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
     `;
 
     const req = pool.request();
@@ -370,26 +350,46 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
       req.input("Akad", akad);
     }
 
-
     const qData = await req.query(query);
 
-    if (qData.recordset.length > 0) {
-      const row = qData.recordset[0];
-      return {
-        ead: parseFloat(row.EAD_Collateral) || 0, // Fallback to EAD_Collateral as primary EAD
-        cashRecovery: parseFloat(row.Cash_Recovery) || 0,
-        selisihCashRecovery: parseFloat(row.Selisih_CashRecovery) || 0,
-        collateralRecovery: parseFloat(row.Collateral_Recovery) || 0,
-        selisihCollateralRecovery: parseFloat(row.Selisih_Collateral) || 0,
-        nominalAsuransi: parseFloat(row.Asuransi) || 0,
-        selisihAsuransi: parseFloat(row.Selisih_Asuransi) || 0,
-        directCostHaircut: parseFloat(row.DirectCost_Haircut) || 0,
-        selisihDcHaircut: parseFloat(row.Selisih_DirectCost_Haircut) || 0,
-      };
+    let chartBData: ChartBData = {
+      ead: 0,
+      eadCashRecovery: 0,
+      cashRecovery: 0,
+      selisihCashRecovery: 0,
+      collateralRecovery: 0,
+      selisihCollateralRecovery: 0,
+      nominalAsuransi: 0,
+      selisihAsuransi: 0,
+      directCostHaircut: 0,
+      selisihDcHaircut: 0
+    };
+
+    if (qData.recordset && qData.recordset.length > 0) {
+      qData.recordset.forEach((row: any) => {
+        const ead = parseFloat(row.Total_EAD_Default) || 0;
+        const rec = parseFloat(row.Recovery) || 0;
+        const sel = parseFloat(row.Selisih) || 0;
+
+        if (row.Flag === 'CASH RECOVERY') {
+          chartBData.eadCashRecovery = ead;
+          chartBData.cashRecovery = rec;
+          chartBData.selisihCashRecovery = sel;
+        } else if (row.Flag === 'COLLATERAL RECOVERY') {
+          chartBData.ead = ead;
+          chartBData.collateralRecovery = rec;
+          chartBData.selisihCollateralRecovery = sel;
+        } else if (row.Flag === 'SERVICE PROVIDER') {
+          chartBData.ead = ead;
+          chartBData.nominalAsuransi = rec;
+          chartBData.selisihAsuransi = sel;
+        }
+      });
+      return chartBData;
     }
 
     return {
-      ead: 0, cashRecovery: 0, selisihCashRecovery: 0, collateralRecovery: 0,
+      ead: 0, eadCashRecovery: 0, cashRecovery: 0, selisihCashRecovery: 0, collateralRecovery: 0,
       selisihCollateralRecovery: 0, nominalAsuransi: 0, selisihAsuransi: 0,
       directCostHaircut: 0, selisihDcHaircut: 0
     };
@@ -399,7 +399,7 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
       require('fs').writeFileSync('scratch/chartB_error.txt', error.toString() + "\n" + (error.stack || ""));
     } catch (e) { }
     return {
-      ead: 0, cashRecovery: 0, selisihCashRecovery: 0, collateralRecovery: 0,
+      ead: 0, eadCashRecovery: 0, cashRecovery: 0, selisihCashRecovery: 0, collateralRecovery: 0,
       selisihCollateralRecovery: 0, nominalAsuransi: 0, selisihAsuransi: 0,
       directCostHaircut: 0, selisihDcHaircut: 0
     };

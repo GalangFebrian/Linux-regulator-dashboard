@@ -19,7 +19,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LgdProjectionFilterData, WatchlistItem, DonutDataItem, ChartBData, ExecutiveSummaryData } from "@/modul-dashboard/services/dashboard-lgd-projection-s1-s2/lgdProjectionDb.service";
+import { LgdProjectionFilterData, WatchlistItem, DonutChartsData, ChartBData, ExecutiveSummaryData } from "@/modul-dashboard/services/dashboard-lgd-projection-s1-s2/lgdProjectionDb.service";
 
 export default function LgdProjectionDashboardView({
   initialData,
@@ -30,7 +30,7 @@ export default function LgdProjectionDashboardView({
 }: {
   initialData: LgdProjectionFilterData,
   initialWatchlistData: WatchlistItem[],
-  initialDonutData: DonutDataItem[],
+  initialDonutData: DonutChartsData,
   initialChartBData: ChartBData,
   initialExecutiveSummaryData: ExecutiveSummaryData
 }) {
@@ -65,10 +65,23 @@ export default function LgdProjectionDashboardView({
   );
 
   // Chart B calculations
+  const eadVal = initialChartBData?.ead || 0;
+  const eadCashVal = initialChartBData?.eadCashRecovery || eadVal;
+
+  const totalBar4 = eadCashVal + (initialChartBData?.cashRecovery || 0) + (initialChartBData?.selisihCashRecovery || 0);
+  const totalBar3 = eadVal + (initialChartBData?.collateralRecovery || 0) + (initialChartBData?.selisihCollateralRecovery || 0);
+  const totalBar2 = eadVal + (initialChartBData?.nominalAsuransi || 0) + (initialChartBData?.selisihAsuransi || 0);
+  const totalBar1 = eadVal + (initialChartBData?.directCostHaircut || 0) + (initialChartBData?.selisihDcHaircut || 0);
+
+  const maxScale = Math.max(totalBar4, totalBar3, totalBar2, totalBar1) || 1000;
+
   const getWidth = (val: number) => {
-    if (!initialChartBData?.ead || initialChartBData.ead === 0) return 0;
-    return Math.min(50, Math.max(0, (val / initialChartBData.ead) * 50));
+    if (!val || val === 0) return 0;
+    return Math.min(100, Math.max(0, (val / maxScale) * 100));
   };
+
+  const eadW = getWidth(initialChartBData?.ead || 0);
+  const eadCashW = getWidth(eadCashVal);
 
   const cashW1 = getWidth(initialChartBData?.cashRecovery || 0);
   const cashW2 = getWidth(initialChartBData?.selisihCashRecovery || 0);
@@ -83,75 +96,51 @@ export default function LgdProjectionDashboardView({
   const costW2 = getWidth(initialChartBData?.selisihDcHaircut || 0);
 
   const formatValue = (val: number) => {
-    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(1) + " T";
-    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(1) + " M";
-    if (val >= 1_000_000) return (val / 1_000_000).toFixed(1) + " Jt";
+    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(2) + " T";
+    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(2) + " M";
+    if (val >= 1_000_000) return (val / 1_000_000).toFixed(2) + " Jt";
     return val.toLocaleString('id-ID');
   };
 
-  const eadVal = initialChartBData?.ead || 0;
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-4 sm:p-6 font-sans">
-      {/* Header Panel */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-5 h-5 bg-emerald-600 rounded-sm flex items-center justify-center">
-              <div className="w-3 h-3 border-2 border-white rounded-full"></div>
-            </div>
-            <span className="text-emerald-700 text-sm font-semibold tracking-wide">
-              PT MADANI INTELSYSDATA
-            </span>
-            <span className="text-slate-400 text-sm">|</span>
-            <span className="text-slate-500 text-sm font-medium">ECL INTEGRATION HUB</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-1">
-            LGD Projection & Recovery Framework (S1 & S2)
-          </h1>
-          <h2 className="text-sm text-slate-500 font-medium">
-            MASTER DASHBOARD: FORWARD-LOOKING LGD KPI (S1 & S2 ONLY)
-          </h2>
+      {/* HEADER PANEL */}
+      <div className="mb-6 rounded-sm shadow-sm" style={{ backgroundColor: '#144c20' }}>
+        <div className="flex items-center border-b border-white/20" style={{ padding: '12px 16px' }}>
+          <h1 className="text-sm md:text-lg font-bold text-white uppercase tracking-wider">{initialData.namaBank} | ECL INTEGRATION HUB</h1>
+          <div className="mx-3 border-l-2 border-white/50 h-5"></div>
+          <span className="text-emerald-300 font-bold text-sm md:text-lg">LGD Projection & Recovery Framework</span>
         </div>
 
-        <div className="flex flex-col gap-2 mt-4 md:mt-0">
-          <div className="flex items-center gap-2 text-sm justify-end">
-            <span className="text-slate-600 font-medium">Posisi Data:</span>
-            <div className="relative">
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => handleFilterChange(selectedAkad, e.target.value)}
-                className="bg-white border border-slate-300 rounded px-3 py-1.5 w-40 text-slate-800 outline-none focus:border-emerald-600 cursor-pointer"
-              />
-            </div>
-
-            <span className="text-slate-600 font-medium ml-4">Akad:</span>
-            <div className="relative">
-              <select
-                value={selectedAkad}
-                onChange={(e) => handleFilterChange(e.target.value, selectedDate)}
-                className="bg-white border border-slate-300 rounded px-3 py-1.5 w-48 text-slate-800 appearance-none outline-none focus:border-emerald-600 cursor-pointer"
-              >
-                {initialData.akadList.map((akad, idx) => (
-                  <option key={idx} value={akad.sandi}>{akad.keterangan}</option>
-                ))}
-              </select>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                <ChevronDown className="w-4 h-4 text-slate-500" />
-              </div>
-            </div>
+        <div className="flex flex-wrap gap-8 text-sm px-4 py-3">
+          <div className="flex items-center gap-4">
+            <span className="text-white font-medium">Posisi Data:</span>
+            <input 
+              type="date"
+              className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer w-40"
+              value={selectedDate}
+              onChange={(e) => handleFilterChange(selectedAkad, e.target.value)}
+            />
           </div>
-          <div className="flex items-center gap-2 text-sm justify-end">
-            <span className="text-slate-600 font-medium">Cabang:</span>
-            <div className="relative">
-              <select className="bg-white border border-slate-300 rounded px-3 py-1.5 w-56 text-slate-800 appearance-none outline-none focus:border-emerald-600 cursor-pointer">
-                <option value="KONSOLIDASI NASIONAL">KONSOLIDASI NASIONAL</option>
-              </select>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                <ChevronDown className="w-4 h-4 text-slate-500" />
-              </div>
-            </div>
+          <div className="flex items-center gap-4">
+            <span className="text-white font-medium">Akad:</span>
+            <select 
+              className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-48 cursor-pointer"
+              value={selectedAkad}
+              onChange={(e) => handleFilterChange(e.target.value, selectedDate)}
+            >
+              {initialData.akadList.map((akad, idx) => (
+                <option key={idx} value={akad.sandi}>{akad.keterangan}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-white font-medium">Cabang:</span>
+            <select 
+              className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-56 cursor-pointer"
+            >
+              <option value="KONSOLIDASI NASIONAL">KONSOLIDASI NASIONAL</option>
+            </select>
           </div>
         </div>
       </div>
@@ -168,7 +157,7 @@ export default function LgdProjectionDashboardView({
           </div>
           <div>
             <div className="text-xs text-blue-600/80 font-bold mb-1">
-              TOTAL EAD (S1 & S2)
+              TOTAL EAD DEFAULT
             </div>
             <div className="text-2xl font-bold text-blue-700">Rp {formatValue(initialExecutiveSummaryData?.totalEad || 0)}</div>
             <div className="text-xs text-blue-600/70 mt-1">Eksposur Berjalan</div>
@@ -200,7 +189,6 @@ export default function LgdProjectionDashboardView({
               TOTAL PROJECTED LOSS
             </div>
             <div className="text-2xl font-bold text-rose-700">Rp {formatValue(initialExecutiveSummaryData?.totalProjectedLoss || 0)}</div>
-            <div className="text-[10px] text-rose-700/70 mt-1">(Jika S1/S2 Default)</div>
             <div className="text-[10px] text-rose-700/70">(EAD x Proyeksi LGD)</div>
           </div>
         </div>
@@ -234,53 +222,111 @@ export default function LgdProjectionDashboardView({
           <div className="text-xs text-slate-500 mb-4">
             (Alokasi portofolio terhadap 7 pendekatan PSAK 413)
           </div>
-          <div className="flex flex-col md:flex-row items-center">
-            <div className="w-48 h-48 relative">
-              {initialDonutData.every(d => d.value === 0) ? (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-[120px] h-[120px] rounded-full border-[16px] border-slate-200"></div>
+          <div className="grid grid-cols-2 gap-4">
+            {/* Donut 1: METODE LGD */}
+            <div className="flex flex-col items-center">
+              <div className="flex flex-row items-center w-full justify-center">
+                <div className="w-40 h-40 relative shrink-0">
+                  {initialDonutData.metodeLgd.length === 0 || initialDonutData.metodeLgd.every(d => d.value === 0) ? (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-[110px] h-[110px] rounded-full border-[16px] border-slate-200"></div>
+                    </div>
+                  ) : (
+                    <PieChart width={160} height={160}>
+                        <Pie
+                          data={[...initialDonutData.metodeLgd]}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={50}
+                          outerRadius={75}
+                          stroke="none"
+                          paddingAngle={2}
+                          dataKey="value"
+                          isAnimationActive={false}
+                        >
+                          {initialDonutData.metodeLgd.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
+                          itemStyle={{ color: '#1e293b' }}
+                        />
+                      </PieChart>
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="text-[10px] font-bold text-slate-700 text-center leading-tight">
+                      METODE<br/>LGD
+                    </span>
+                  </div>
+                  <div className="absolute inset-0 rounded-full shadow-[inset_0_0_15px_rgba(0,0,0,0.1)] pointer-events-none"></div>
                 </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={[...initialDonutData]}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      stroke="none"
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {initialDonutData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
-                      itemStyle={{ color: '#1e293b' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              )}
-              {/* Inner shadow overlay for donut hole - lighter for white theme */}
-              <div className="absolute inset-0 rounded-full shadow-[inset_0_0_15px_rgba(0,0,0,0.1)] pointer-events-none"></div>
+                <div className="flex flex-col gap-1 ml-4 justify-center">
+                  {initialDonutData.metodeLgd.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 text-[10px]">
+                      <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: item.fill }}></div>
+                      <span className="font-bold text-slate-700">[{item.value}%]</span>
+                      <span className="font-semibold text-slate-600">{item.name}</span>
+                    </div>
+                  ))}
+                  {initialDonutData.metodeLgd.length === 0 && (
+                    <div className="text-[10px] text-slate-500 italic">Data tidak tersedia</div>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="flex flex-col gap-2 mt-4 md:mt-0 md:ml-8">
-              {initialDonutData.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2 text-xs">
-                  <div
-                    className="w-3 h-3 rounded-sm"
-                    style={{ backgroundColor: item.fill }}
-                  ></div>
-                  <span className="text-slate-700 font-bold">[{item.value}%]</span>
-                  <span className="text-slate-600 font-medium">{item.name}</span>
+
+            {/* Donut 2: KOMPONEN PENGURANG KERUGIAN */}
+            <div className="flex flex-col items-center border-l border-slate-200">
+              <div className="flex flex-row items-center w-full justify-center">
+                <div className="w-40 h-40 relative shrink-0">
+                  {initialDonutData.komponenPengurang.length === 0 || initialDonutData.komponenPengurang.every(d => d.value === 0) ? (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-[110px] h-[110px] rounded-full border-[16px] border-slate-200"></div>
+                    </div>
+                  ) : (
+                    <PieChart width={160} height={160}>
+                        <Pie
+                          data={[...initialDonutData.komponenPengurang]}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={50}
+                          outerRadius={75}
+                          stroke="none"
+                          paddingAngle={2}
+                          dataKey="value"
+                          isAnimationActive={false}
+                        >
+                          {initialDonutData.komponenPengurang.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
+                          itemStyle={{ color: '#1e293b' }}
+                        />
+                      </PieChart>
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="text-[9px] font-bold text-slate-700 text-center leading-tight px-1">
+                      KOMPONEN<br/>PENGURANG<br/>KERUGIAN
+                    </span>
+                  </div>
+                  <div className="absolute inset-0 rounded-full shadow-[inset_0_0_15px_rgba(0,0,0,0.1)] pointer-events-none"></div>
                 </div>
-              ))}
-              {initialDonutData.length === 0 && (
-                <div className="text-xs text-slate-500 italic">Data tidak tersedia untuk filter yang dipilih</div>
-              )}
+                <div className="flex flex-col gap-1 ml-4 justify-center">
+                  {initialDonutData.komponenPengurang.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 text-[10px]">
+                      <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: item.fill }}></div>
+                      <span className="font-bold text-slate-700">[{item.value}%]</span>
+                      <span className="font-semibold text-slate-600">{item.name}</span>
+                    </div>
+                  ))}
+                  {initialDonutData.komponenPengurang.length === 0 && (
+                    <div className="text-[10px] text-slate-500 italic">Data tidak tersedia</div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -305,64 +351,70 @@ export default function LgdProjectionDashboardView({
               <div className="absolute top-0 bottom-0 right-0 w-px bg-slate-200"></div>
 
               <div className="flex flex-col justify-between h-56 pt-2 pb-2">
-                {/* Bar 4 (Top) - Cash Recovery */}
-                <div className="relative h-7 flex items-center z-10 group">
-                  <div className="absolute -left-6 text-sm text-slate-600 font-bold">4</div>
-                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
-                    {/* Left: Blue (EAD) */}
-                    <div className="h-full rounded-l-sm" style={{ width: '50%', backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}></div>
-                    {/* Right: Yellow (Pengurang) */}
-                    {cashW1 > 0 && (
-                      <div className="h-full" style={{ width: `${cashW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}></div>
-                    )}
-                    {/* Right: Red (Selisih) */}
-                    {cashW2 > 0 && (
-                      <div className="h-full rounded-r-sm" style={{ width: `${cashW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}></div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Bar 3 - Collateral Recovery */}
+                {/* Bar 3 (Top) - Cash Recovery */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">3</div>
                   <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
-                    <div className="h-full rounded-l-sm" style={{ width: '50%', backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}></div>
-                    {colW1 > 0 && (
-                      <div className="h-full" style={{ width: `${colW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}></div>
+                    {/* Left: Blue (EAD) */}
+                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadCashW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
+                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadCashVal)}</span>
+                    </div>
+                    {/* Right: Yellow (Pengurang) */}
+                    {cashW1 > 0 && (
+                      <div className="h-full flex items-center justify-center overflow-hidden" style={{ width: `${cashW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}>
+                        <span className="text-[10px] font-semibold text-yellow-800 whitespace-nowrap px-1">{formatValue(initialChartBData?.cashRecovery || 0)}</span>
+                      </div>
                     )}
-                    {colW2 > 0 && (
-                      <div className="h-full rounded-r-sm" style={{ width: `${colW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}></div>
+                    {/* Right: Red (Selisih) */}
+                    {cashW2 > 0 && (
+                      <div className="h-full rounded-r-sm flex items-center justify-center overflow-hidden" style={{ width: `${cashW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}>
+                        <span className="text-[10px] font-semibold text-rose-800 whitespace-nowrap px-1">{formatValue(initialChartBData?.selisihCashRecovery || 0)}</span>
+                      </div>
                     )}
                   </div>
                 </div>
 
-                {/* Bar 2 - Asuransi */}
+                {/* Bar 2 - Collateral Recovery */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">2</div>
                   <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
-                    <div className="h-full rounded-l-sm" style={{ width: '50%', backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}></div>
-                    {asurW1 > 0 && (
-                      <div className="h-full" style={{ width: `${asurW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}></div>
+                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
+                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadVal)}</span>
+                    </div>
+                    {colW1 > 0 && (
+                      <div className="h-full flex items-center justify-center overflow-hidden" style={{ width: `${colW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}>
+                        <span className="text-[10px] font-semibold text-yellow-800 whitespace-nowrap px-1">{formatValue(initialChartBData?.collateralRecovery || 0)}</span>
+                      </div>
                     )}
-                    {asurW2 > 0 && (
-                      <div className="h-full rounded-r-sm" style={{ width: `${asurW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}></div>
+                    {colW2 > 0 && (
+                      <div className="h-full rounded-r-sm flex items-center justify-center overflow-hidden" style={{ width: `${colW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}>
+                        <span className="text-[10px] font-semibold text-rose-800 whitespace-nowrap px-1">{formatValue(initialChartBData?.selisihCollateralRecovery || 0)}</span>
+                      </div>
                     )}
                   </div>
                 </div>
 
-                {/* Bar 1 (Bottom) - Direct Cost */}
+                {/* Bar 1 - Asuransi */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">1</div>
                   <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
-                    <div className="h-full rounded-l-sm" style={{ width: '50%', backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}></div>
-                    {costW1 > 0 && (
-                      <div className="h-full" style={{ width: `${costW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}></div>
+                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
+                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadVal)}</span>
+                    </div>
+                    {asurW1 > 0 && (
+                      <div className="h-full flex items-center justify-center overflow-hidden" style={{ width: `${asurW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}>
+                        <span className="text-[10px] font-semibold text-yellow-800 whitespace-nowrap px-1">{formatValue(initialChartBData?.nominalAsuransi || 0)}</span>
+                      </div>
                     )}
-                    {costW2 > 0 && (
-                      <div className="h-full rounded-r-sm" style={{ width: `${costW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}></div>
+                    {asurW2 > 0 && (
+                      <div className="h-full rounded-r-sm flex items-center justify-center overflow-hidden" style={{ width: `${asurW2}%`, backgroundColor: 'rgba(244, 63, 94, 0.15)', borderTop: '1px solid #e11d48', borderBottom: '1px solid #e11d48', borderRight: '1px solid #e11d48', boxShadow: '0 0 4px rgba(244, 63, 94, 0.2)' }}>
+                        <span className="text-[10px] font-semibold text-rose-800 whitespace-nowrap px-1">{formatValue(initialChartBData?.selisihAsuransi || 0)}</span>
+                      </div>
                     )}
                   </div>
                 </div>
+
+                {/* Direct Cost bar removed */}
 
                 {/* Zero Line */}
                 <div className="relative h-6 flex items-center z-10">
@@ -370,14 +422,7 @@ export default function LgdProjectionDashboardView({
                 </div>
               </div>
 
-              {/* X Axis Labels */}
-              <div className="absolute -bottom-6 left-0 right-0 flex justify-between text-xs font-medium text-slate-500">
-                <span className="-ml-1">{formatValue(0)}</span>
-                <span className="-ml-1 text-center">{formatValue(eadVal * 0.5)}</span>
-                <span className="-ml-1 text-center">{formatValue(eadVal)}</span>
-                <span className="-ml-1 text-center">{formatValue(eadVal * 1.5)}</span>
-                <span className="-ml-1 text-right">{formatValue(eadVal * 2)}</span>
-              </div>
+              {/* X Axis Labels Removed as requested */}
 
               {/* Y Axis Label */}
               <div className="absolute -left-10 top-1/2 -rotate-90 origin-center text-xs font-bold text-slate-400 whitespace-nowrap -translate-x-4">
@@ -396,9 +441,7 @@ export default function LgdProjectionDashboardView({
               <div className="flex items-center h-7 text-sm font-medium text-slate-700 truncate">
                 Service Provider (Klaim Asuransi)
               </div>
-              <div className="flex items-center h-7 text-sm font-medium text-slate-700 whitespace-normal leading-tight">
-                Direct Cost & Haircut (Beban/Diskon)
-              </div>
+              {/* Direct Cost label removed */}
               {/* Spacer for 0 line */}
               <div className="h-6"></div>
             </div>
@@ -408,12 +451,12 @@ export default function LgdProjectionDashboardView({
 
       {/* Row 3: Actionable Watchlist */}
       <h3 className="text-sm font-bold text-slate-800 mb-3 tracking-wide mt-8">
-        ACTIONABLE WATCHLIST - TOP PROJECTED LGD (S1 & S2)
+        ACTIONABLE WATCHLIST - TOP PROJECTED LGD
       </h3>
       <div className="bg-white border border-slate-300 shadow-sm rounded-lg overflow-hidden">
         <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center">
           <span className="text-sm font-bold text-slate-800">
-            TABLE C: FASILITAS S1/S2 DENGAN PROYEKSI LGD TERTINGGI
+            TABLE C: FASILITAS DENGAN PROYEKSI LGD TERTINGGI
           </span>
           <span className="text-xs text-slate-500 ml-2 font-medium">
             (RISIKO KERUGIAN ABSOLUT TERBESAR JIKA DEFAULT)
@@ -425,32 +468,37 @@ export default function LgdProjectionDashboardView({
             <thead className="bg-slate-100 text-xs font-bold text-slate-600 border-b border-slate-300">
               <tr>
                 <th className="px-4 py-3">CIF</th>
-                <th className="px-4 py-3">Nama Nasabah</th>
-                <th className="px-4 py-3">Deskripsi Usaha / Aset</th>
-                <th className="px-4 py-3">EAD</th>
-                <th className="px-4 py-3">Metode LGD</th>
-                <th className="px-4 py-3">Proyeksi LGD</th>
-                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Nomor Rekening</th>
+                <th className="px-4 py-3">Segmen</th>
+                <th className="px-4 py-3 text-right">Exposure at Default</th>
+                <th className="px-4 py-3 text-right">Current Exposure</th>
+                <th className="px-4 py-3 text-right">Cash Recovery</th>
+                <th className="px-4 py-3 text-right">Collateral Recovery</th>
+                <th className="px-4 py-3 text-right">LGD Cash Recovery</th>
+                <th className="px-4 py-3 text-right">LGD Collateral Recovery</th>
+                <th className="px-4 py-3 text-right">LGD Before Usecured Floor</th>
+                <th className="px-4 py-3 text-right">LGD Final</th>
+                <th className="px-4 py-3 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {currentTableData.map((row, idx) => (
                 <tr
                   key={idx}
-                  className={`hover:bg-slate-50 transition-colors ${row.isAlert ? 'text-rose-600' : 'text-slate-700'}`}
+                  className="hover:bg-slate-50 transition-colors text-slate-700"
                 >
                   <td className="px-4 py-3 font-mono text-slate-500">{row.cif}</td>
-                  <td className="px-4 py-3 font-semibold text-slate-900">{row.nama}</td>
-                  <td className="px-4 py-3">{row.deskripsi}</td>
-                  <td className="px-4 py-3 font-mono">{row.ead}</td>
-                  <td className="px-4 py-3 text-slate-600">{row.metode}</td>
-                  <td className="px-4 py-3 font-semibold">
-                    <div className="flex items-center gap-1.5">
-                      <span>{row.proyeksi}</span>
-                      {row.isAlert && <AlertTriangle className="w-4 h-4 text-rose-500" />}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 font-mono">{row.nomorRekening}</td>
+                  <td className="px-4 py-3">{row.segmen}</td>
+                  <td className="px-4 py-3 text-right font-mono">{row.exposureAtDefault}</td>
+                  <td className="px-4 py-3 text-right font-mono">{row.currentExposure}</td>
+                  <td className="px-4 py-3 text-right font-mono">{row.cashRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono">{row.collateralRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono text-emerald-600">{row.lgdCashRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono text-emerald-600">{row.lgdCollateralRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono text-blue-600">{row.lgdBeforeUnsecuredFloor}</td>
+                  <td className="px-4 py-3 text-right font-mono text-rose-600 font-bold">{row.lgdFinal}</td>
+                  <td className="px-4 py-3 text-center">
                     <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">{row.status}</span>
                   </td>
                 </tr>
@@ -458,7 +506,7 @@ export default function LgdProjectionDashboardView({
               {initialWatchlistData.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-slate-500 italic">
-                    Tidak ada data fasilitias S1/S2 untuk filter yang dipilih
+                    Tidak ada data fasilitias untuk filter yang dipilih
                   </td>
                 </tr>
               )}

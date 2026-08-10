@@ -95,7 +95,7 @@ export default function SicrContagionDashboardView({
       {/* HEADER PANEL */}
       <div className="mb-6 rounded-sm shadow-sm" style={{ backgroundColor: '#144c20' }}>
         <div className="flex items-center border-b border-white/20" style={{ padding: '12px 16px' }}>
-          <h1 className="text-sm md:text-lg font-bold text-white uppercase tracking-wider">PT MADANI INTELSYSDATA | ECL INTEGRATION HUB</h1>
+          <h1 className="text-sm md:text-lg font-bold text-white uppercase tracking-wider">{initialData.namaBank} | ECL INTEGRATION HUB</h1>
           <div className="mx-3 border-l-2 border-white/50 h-5"></div>
           <span className="text-emerald-300 font-bold text-sm md:text-lg">SICR Contagion & Staging Report</span>
         </div>

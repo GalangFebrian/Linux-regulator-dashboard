@@ -24,6 +24,7 @@ export interface SicrContagionData {
   kpi: SicrContagionKpiData;
   tableData: SicrContagionTableItem[];
   auditSignature: string;
+  namaBank: string;
 }
 
 export async function getSicrContagionData(periode: string, branch: string = "KONSOLIDASI NASIONAL"): Promise<SicrContagionData> {
@@ -38,7 +39,8 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
       migrationRate: 0
     },
     tableData: [],
-    auditSignature: ""
+    auditSignature: "",
+    namaBank: "PT MADANI INTELSYSDATA"
   };
 
   const pool = await getPool();
@@ -238,9 +240,18 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
     console.error("Failed to fetch SICR Table Data with user query:", tblErr);
   }
 
-  return {
-    kpi: kpiData,
-    tableData: fetchedTableData,
-    auditSignature
-  };
+    let namaBank = "PT MADANI INTELSYSDATA"; // Fallback
+    try {
+      const qBank = await pool.request().query(`select KETERANGAN from Ref_NamaBank`);
+      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
+        namaBank = qBank.recordset[0].KETERANGAN;
+      }
+    } catch (e) {}
+
+    return {
+      kpi: kpiData,
+      tableData: fetchedTableData,
+      auditSignature,
+      namaBank
+    };
 }
