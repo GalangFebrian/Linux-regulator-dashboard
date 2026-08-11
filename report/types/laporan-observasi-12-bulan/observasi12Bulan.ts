@@ -23,6 +23,8 @@ export interface ReportObservasi12BulanData {
   meta?: {
     bankName?: string;
     tanggalCetak?: string;
+    rawTanggalCetak?: string;
+    rawSnapshotDate?: string;
     tanggalSnapshot?: string;
     batasAkhirObservasi?: string;
     segmenPortofolio?: string;

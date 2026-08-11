@@ -7,8 +7,9 @@ export const metadata = {
   description: "Laporan Rekonsiliasi Penutupan Jendela Observasi 12 Bulan",
 };
 
-export default async function LaporanObservasi12BulanPage() {
-  const data = await getLaporanObservasi12BulanFromDB();
+export default async function LaporanObservasi12BulanPage({ searchParams }: { searchParams: Promise<{ date?: string, cetakDate?: string }> }) {
+  const params = await searchParams;
+  const data = await getLaporanObservasi12BulanFromDB(params.date, params.cetakDate);
 
   return (
     <main className="min-h-screen bg-gray-100">

@@ -2,9 +2,11 @@
 
 import React from "react";
 import { ReportObservasi12BulanData } from "@/report/types/laporan-observasi-12-bulan/observasi12Bulan";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Calendar } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function Observasi12BulanView({ initialData }: { initialData: ReportObservasi12BulanData }) {
+  const router = useRouter();
   const meta = initialData.meta || {};
   const populasi = initialData.populasiData;
   const realisasi = initialData.realisasiData;
@@ -55,14 +57,53 @@ export default function Observasi12BulanView({ initialData }: { initialData: Rep
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalCetak}
+            <div className="relative">
+              <input 
+                type="date"
+                className="w-full h-full absolute inset-0 z-10 cursor-pointer"
+                style={{ opacity: 0, color: 'transparent', background: 'transparent' }}
+                value={meta.rawTanggalCetak || ""}
+                onClick={(e) => {
+                  if (typeof e.currentTarget.showPicker === 'function') {
+                    try { e.currentTarget.showPicker(); } catch (err) {}
+                  }
+                }}
+                onChange={(e) => {
+                  // Keep existing date parameter when updating cetakDate
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("cetakDate", e.target.value);
+                  router.push(url.pathname + url.search);
+                }}
+              />
+              <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words flex justify-between items-center">
+                <span>{meta.tanggalCetak}</span>
+                <Calendar className="w-4 h-4 text-slate-800" />
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Snapshot (T0)</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalSnapshot}
+            <div className="relative">
+              <input 
+                type="date"
+                className="w-full h-full absolute inset-0 z-10 cursor-pointer"
+                style={{ opacity: 0, color: 'transparent', background: 'transparent' }}
+                value={meta.rawSnapshotDate || ""}
+                onClick={(e) => {
+                  if (typeof e.currentTarget.showPicker === 'function') {
+                    try { e.currentTarget.showPicker(); } catch (err) {}
+                  }
+                }}
+                onChange={(e) => {
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("date", e.target.value);
+                  router.push(url.pathname + url.search);
+                }}
+              />
+              <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words flex justify-between items-center">
+                <span>{meta.tanggalSnapshot}</span>
+                <Calendar className="w-4 h-4 text-slate-800" />
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-1">
