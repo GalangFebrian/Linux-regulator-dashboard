@@ -263,10 +263,10 @@ export default function LgdProjectionDashboardView({
                 </div>
                 <div className="flex flex-col gap-1 ml-4 justify-center">
                   {initialDonutData.metodeLgd.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5 text-[10px]">
-                      <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: item.fill }}></div>
-                      <span className="font-bold text-slate-700">[{item.value}%]</span>
-                      <span className="font-semibold text-slate-600">{item.name}</span>
+                    <div key={idx} className="flex items-center gap-1.5 mt-1">
+                      <div className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: item.fill, minWidth: '12px', minHeight: '12px' }}></div>
+                      <span className="font-bold text-slate-700 text-[10px]">[{item.value}%]</span>
+                      <span className="font-semibold text-slate-600 text-[10px]">{item.name}</span>
                     </div>
                   ))}
                   {initialDonutData.metodeLgd.length === 0 && (
@@ -316,10 +316,10 @@ export default function LgdProjectionDashboardView({
                 </div>
                 <div className="flex flex-col gap-1 ml-4 justify-center">
                   {initialDonutData.komponenPengurang.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5 text-[10px]">
-                      <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: item.fill }}></div>
-                      <span className="font-bold text-slate-700">[{item.value}%]</span>
-                      <span className="font-semibold text-slate-600">{item.name}</span>
+                    <div key={idx} className="flex items-center gap-1.5 mt-1">
+                      <div className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: item.fill, minWidth: '12px', minHeight: '12px' }}></div>
+                      <span className="font-bold text-slate-700 text-[10px]">[{item.value}%]</span>
+                      <span className="font-semibold text-slate-600 text-[10px]">{item.name}</span>
                     </div>
                   ))}
                   {initialDonutData.komponenPengurang.length === 0 && (

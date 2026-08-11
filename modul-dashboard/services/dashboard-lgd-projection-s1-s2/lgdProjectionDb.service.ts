@@ -269,6 +269,7 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
       }
     });
 
+    const colors2 = ["#8b5cf6", "#f59e0b", "#06b6d4", "#ec4899", "#ef4444", "#10b981", "#3b82f6"];
     const komponenPengurang: DonutDataItem[] = [];
     colorIdx = 0;
     rawData2.forEach((row: any) => {
@@ -280,7 +281,7 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
           komponenPengurang.push({
             name: row.Flag,
             value,
-            fill: colors[colorIdx % colors.length]
+            fill: colors2[colorIdx % colors2.length]
           });
           colorIdx++;
         }
