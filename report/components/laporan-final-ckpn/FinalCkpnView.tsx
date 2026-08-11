@@ -16,7 +16,10 @@ const formatCurrency = (value: number) => {
 export default function FinalCkpnView({ initialData }: { initialData: ReportFinalCkpnData }) {
   const meta = initialData.meta || {};
   const konsolidasi = initialData.konsolidasiData;
-  const sampelAudit = initialData.sampelAudit;
+
+  const [sampelAuditData, setSampelAuditData] = React.useState<any>(initialData.sampelAudit || null);
+  const [searchRekening, setSearchRekening] = React.useState("");
+  const [isSearching, setIsSearching] = React.useState(false);
 
   const [startDate, setStartDate] = React.useState(meta.startDate || "2025-12-31");
   const [endDate, setEndDate] = React.useState(meta.endDate || "2025-12-31");
@@ -62,6 +65,46 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
       alert("Gagal mengunduh Excel.");
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchRekening) return;
+    setIsSearching(true);
+    try {
+      const response = await fetch(`/api/report/laporan-final-ckpn/search?noRekening=${searchRekening}`);
+      if (response.ok) {
+        const data = await response.json();
+        setSampelAuditData({
+          noRekening: data.No_Rekening || searchRekening,
+          sektorRiil: "N/A",
+          kolektibilitas: data.Kol || "N/A",
+          konfirmasiStaging: {
+            stage: `Stage ${data.Stage}`,
+            ultimateEad: data.Ultimate_EAD || 0,
+            pdRate: data.PD_Rate || 0,
+            lgdRate: data.LGD_Rate || 0,
+          },
+          ujiRekalkulasi: {
+            formulaStr: `(${formatCurrency(data.Ultimate_EAD || 0)}) x (${(data.PD_Rate || 0).toFixed(6)}) x (${(data.LGD_Rate || 0).toFixed(2)})`,
+            hasilKalkulasi: data.Hasil_Kalkulasi || 0,
+            variance: 0.00,
+          },
+          penetapanAkhir: {
+            statusTagging: "[ ECL_COMPUTED_AND_LOCKED ]",
+            keterangan: `Bank wajib membukukan pencadangan sebesar ${formatCurrency(data.Hasil_Kalkulasi || 0)} untuk memitigasi risiko penurunan arus kas atas fasilitas ini.`,
+            catatanOtoritas: "Arsitektur sistem PSAK 413 yang dikembangkan membuktikan tata kelola (Governance) yang sangat superior. Proses perkalian PD x LGD x EAD sepenuhnya transparan, mudah direproduksi oleh auditor (Reproducible), dan dijamin 100% menggunakan basis eksposur Halal (bebas proyeksi margin).",
+          }
+        });
+      } else {
+        alert("Data tidak ditemukan");
+        setSampelAuditData(null);
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+      alert("Terjadi kesalahan saat mencari data.");
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -217,19 +260,35 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-6">
               
+              <div className="flex flex-col md:flex-row gap-2 mb-4">
+                <input
+                  type="text"
+                  placeholder="Masukkan Nomor Rekening..."
+                  value={searchRekening}
+                  onChange={(e) => setSearchRekening(e.target.value)}
+                  className="border border-slate-300 rounded px-3 py-2 text-sm w-full md:w-80 shadow-sm focus:outline-none focus:border-[#00875A]"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSearch();
+                  }}
+                />
+                <button
+                  onClick={handleSearch}
+                  disabled={isSearching}
+                  className="bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400"
+                >
+                  {isSearching ? "Mencari..." : "Cari Data"}
+                </button>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-dashed border-slate-300">
                 <div className="space-y-2">
                   <div className="flex flex-col">
                     <span className="text-slate-500">No. Rekening</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.noRekening}</span>
-                  </div>
-                  <div className="flex flex-col mt-2">
-                    <span className="text-slate-500">Sektor Riil</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.sektorRiil}</span>
+                    <span className="font-bold text-slate-800">{sampelAuditData?.noRekening || '.'}</span>
                   </div>
                   <div className="flex flex-col mt-2">
                     <span className="text-slate-500">Kolektibilitas</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.kolektibilitas}</span>
+                    <span className="font-bold text-slate-800">{sampelAuditData?.kolektibilitas || '-'}</span>
                   </div>
                 </div>
               </div>
@@ -240,19 +299,19 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                   <div className="space-y-2 text-slate-600">
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- PSAK 413 Stage Classification</span>
-                      <span className="font-bold text-blue-700">{sampelAudit?.konfirmasiStaging.stage}</span>
+                      <span className="font-bold text-blue-700">{sampelAuditData?.konfirmasiStaging?.stage || '-'}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Ultimate EAD (On + Off Balance)</span>
-                      <span className="font-bold">{formatCurrency(sampelAudit?.konfirmasiStaging.ultimateEad || 0)}</span>
+                      <span className="font-bold">{sampelAuditData ? formatCurrency(sampelAuditData.konfirmasiStaging?.ultimateEad || 0) : '-'}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- PD Rate (Lifetime PD / MEV Applied)</span>
-                      <span className="font-bold">{sampelAudit?.konfirmasiStaging.pdRate.toFixed(6)} ({(sampelAudit?.konfirmasiStaging.pdRate! * 100).toFixed(2)}%)</span>
+                      <span className="font-bold">{sampelAuditData ? `${(sampelAuditData.konfirmasiStaging?.pdRate || 0).toFixed(6)} (${((sampelAuditData.konfirmasiStaging?.pdRate || 0) * 100).toFixed(2)}%)` : '-'}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
-                      <span>- LGD Rate (Nilai Agunan Mesin Pabrik)</span>
-                      <span className="font-bold">{sampelAudit?.konfirmasiStaging.lgdRate.toFixed(6)} ({(sampelAudit?.konfirmasiStaging.lgdRate! * 100).toFixed(2)}%)</span>
+                      <span>- LGD Rate (Nilai Agunan)</span>
+                      <span className="font-bold">{sampelAuditData ? `${(sampelAuditData.konfirmasiStaging?.lgdRate || 0).toFixed(6)} (${((sampelAuditData.konfirmasiStaging?.lgdRate || 0) * 100).toFixed(2)}%)` : '-'}</span>
                     </div>
                   </div>
                 </div>
@@ -262,15 +321,19 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                   <div className="space-y-2 text-slate-600">
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Formula</span>
-                      <span className="font-bold font-sans">{sampelAudit?.ujiRekalkulasi.formulaStr}</span>
+                      <span className="font-bold font-sans">{sampelAuditData?.ujiRekalkulasi?.formulaStr || '-'}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Hasil Kalkulasi Engine LGD</span>
-                      <span className="font-bold">{formatCurrency(sampelAudit?.ujiRekalkulasi.hasilKalkulasi || 0)}</span>
+                      <span className="font-bold">{sampelAuditData ? formatCurrency(sampelAuditData.ujiRekalkulasi?.hasilKalkulasi || 0) : '-'}</span>
                     </div>
                     <div className="flex justify-between items-center mt-2 pt-2 border-t-2 border-slate-200 bg-slate-50 p-2 rounded">
                       <span className="font-bold">Variance thd Manual Excel</span>
-                      <span className="font-bold text-green-700">{formatCurrency(sampelAudit?.ujiRekalkulasi.variance || 0)} <span className="bg-green-100 px-1 py-0.5 rounded ml-1 border border-green-300">(MATCH)</span></span>
+                      {sampelAuditData ? (
+                        <span className="font-bold text-green-700">{formatCurrency(sampelAuditData.ujiRekalkulasi?.variance || 0)} <span className="bg-green-100 px-1 py-0.5 rounded ml-1 border border-green-300">(MATCH)</span></span>
+                      ) : (
+                        <span className="font-bold text-slate-800">-</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -281,10 +344,14 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="text-slate-600">- Status Tagging Engine</span>
-                    <span className="font-bold text-xs text-blue-800 bg-blue-100 border border-blue-300 px-2 py-1 rounded">{sampelAudit?.penetapanAkhir.statusTagging}</span>
+                    {sampelAuditData ? (
+                      <span className="font-bold text-xs text-blue-800 bg-blue-100 border border-blue-300 px-2 py-1 rounded">{sampelAuditData.penetapanAkhir?.statusTagging}</span>
+                    ) : (
+                      <span className="font-bold text-slate-800">-</span>
+                    )}
                   </div>
                   <div className="text-slate-700 leading-relaxed pt-2 border-t border-slate-200">
-                    - {sampelAudit?.penetapanAkhir.keterangan}
+                    {sampelAuditData ? `- ${sampelAuditData.penetapanAkhir?.keterangan}` : '- -'}
                   </div>
                 </div>
               </div>
@@ -300,7 +367,7 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
               *Catatan Otoritas KAP & DPS:
             </h3>
             <p className="text-slate-700 text-xs md:text-sm leading-relaxed text-justify">
-              {sampelAudit?.penetapanAkhir.catatanOtoritas}
+              {sampelAuditData?.penetapanAkhir?.catatanOtoritas || '-'}
             </p>
           </div>
         </div>

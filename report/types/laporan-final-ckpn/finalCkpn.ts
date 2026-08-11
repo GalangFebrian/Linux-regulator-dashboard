@@ -60,6 +60,6 @@ export interface ReportFinalCkpnData {
     endDate?: string;
   };
   konsolidasiData: KonsolidasiPortofolioData;
-  sampelAudit: SampelAuditData;
+  sampelAudit: SampelAuditData | null;
   data?: FinalCkpnItem[];
 }

@@ -141,26 +141,37 @@ export async function getLaporanFinalCkpnFromDB(
       endDate: periodeEnd,
     },
     konsolidasiData: konsolidasiData,
-    sampelAudit: {
-      noRekening: "1122334455 (Musyarakah Mutanaqisah - Sindikasi)",
-      sektorRiil: "Industri Pengolahan (Pabrik Turunan Kelapa - Manado)",
-      kolektibilitas: "Kol 2 (Terdapat perlambatan pasokan ekspor)",
-      konfirmasiStaging: {
-        stage: "Stage 2 (SICR Terdeteksi)",
-        ultimateEad: 17500000000.00,
-        pdRate: 0.125000,
-        lgdRate: 0.400000,
-      },
-      ujiRekalkulasi: {
-        formulaStr: "(Rp 17.5 M) x (0.125) x (0.40)",
-        hasilKalkulasi: 875000000.00,
-        variance: 0.00,
-      },
-      penetapanAkhir: {
-        statusTagging: "[ ECL_COMPUTED_AND_LOCKED ]",
-        keterangan: "Bank wajib membukukan pencadangan sebesar Rp 875 Juta untuk memitigasi risiko penurunan arus kas atas fasilitas korporasi sektor industri pengolahan kelapa ini.",
-        catatanOtoritas: "Arsitektur sistem PSAK 413 yang dikembangkan membuktikan tata kelola (Governance) yang sangat superior. Proses perkalian PD x LGD x EAD sepenuhnya transparan, mudah direproduksi oleh auditor (Reproducible), dan dijamin 100% menggunakan basis eksposur Halal (bebas proyeksi margin).",
-      }
-    }
+    sampelAudit: null
   };
+}
+
+export async function searchRekeningFinalCkpn(noRekening: string) {
+  try {
+    const pool = await getPool();
+    const query = `
+      select
+      Nomor_Kontrak as No_Rekening
+      ,b.Kolektibilitas as Kol
+      ,a.Stage
+      ,Outstanding as Ultimate_EAD
+      ,PD as PD_Rate
+      ,LGD as LGD_Rate
+      ,Outstanding * PD * LGD as Hasil_Kalkulasi
+      from CKPN_Final a
+      inner join Kredit b on a.Nomor_Kontrak = b.Nomor_rekening
+      where a.Nomor_Kontrak=@NoRekening
+    `;
+
+    const qData = await pool.request()
+      .input('NoRekening', noRekening)
+      .query(query);
+
+    if (qData.recordset.length > 0) {
+      return qData.recordset[0];
+    }
+    return null;
+  } catch (error) {
+    console.error("Failed to search rekening Final Ckpn:", error);
+    throw error;
+  }
 }

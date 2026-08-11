@@ -11,8 +11,11 @@ export default function Observasi12BulanView({ initialData }: { initialData: Rep
   const populasi = initialData.populasiData;
   const realisasi = initialData.realisasiData;
 
-  const handleExportExcel = async () => {
-    alert("Export feature would be integrated here.");
+  const handleExportExcel = () => {
+    const qs = new URLSearchParams();
+    if (meta.rawSnapshotDate) qs.set("date", meta.rawSnapshotDate);
+    if (meta.rawTanggalCetak) qs.set("cetakDate", meta.rawTanggalCetak);
+    window.location.href = `/api/report/laporan-observasi-12-bulan?${qs.toString()}`;
   };
 
   return (

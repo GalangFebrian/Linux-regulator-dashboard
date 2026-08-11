@@ -57,44 +57,22 @@ export async function getLaporanObservasi12BulanFromDB(selectedDate?: string, se
 
     const batasAkhirDate = getBatasAkhirDateStr(snapshotDate);
 
-    const dataQuery = `;with Rekapitulasi as (
-      select 
-      COUNT(a.contract_no) as Awal_Observasi
-      ,(COUNT(a.contract_no)-COUNT(b.contract_no)) as Cohort
-      ,(COUNT(a.contract_no)-COUNT(b.contract_no)) as Early_Payoff
-      ,0 as Pembatalan
-      ,COUNT(a.contract_no) - (COUNT(a.contract_no)-COUNT(b.contract_no)) as Valid
-      from Source_HistoryData a
-      LEFT JOIN (select * from Source_HistoryData where report_dt=@PeriodeEnd) b on a.contract_no = b.contract_no
-      where a.report_dt=@PeriodeStart
-      ), Hasil as (
-      select
-      SUM(CASE WHEN b.DPD <='90' THEN 1 ELSE 0 END) AS Total_Valid
-      ,SUM(CASE WHEN b.DPD > '90' THEN 1 ELSE 0 END) AS Gagal_Bayar
-      ,SUM(CASE WHEN b.DPD > '90' and a.DPD > '90' THEN 1 ELSE 0 END) AS Hit_DPD
-      ,SUM(CASE WHEN b.DPD > '90' and a.DPD <='90' THEN 1 ELSE 0 END) AS Turun_Kolek
-      from Source_HistoryData a
-      INNER JOIN (select * from Source_HistoryData where report_dt=@PeriodeEnd) b on a.contract_no = b.contract_no
-      where a.report_dt=@PeriodeStart)
-      
-      select 
-      Awal_Observasi
-      ,Cohort
-      ,Early_Payoff
-      ,Pembatalan
-      ,Valid
-      ,Total_Valid
-      ,Gagal_Bayar
-      ,Hit_DPD
-      ,Turun_Kolek
-      from Rekapitulasi a
-      Full Join Hasil b on 1=1`;
+    const dataQuery = `select 
+Awal_Observasi
+,Cohort
+,Early_Payoff
+,Pembatalan
+,Valid
+,Total_Valid
+,Gagal_Bayar
+,Hit_DPD
+,Turun_Kolek
+from Report_Backtesting_PD_Jendela_Observasi_12Bulan where Posisi_Awal=@PeriodeData`;
 
-    console.log("EXECUTING QUERY WITH:", { PeriodeStart: snapshotDate, PeriodeEnd: batasAkhirDate });
+    console.log("EXECUTING QUERY WITH:", { PeriodeData: snapshotDate });
 
     const qData = await pool.request()
-      .input('PeriodeStart', snapshotDate)
-      .input('PeriodeEnd', batasAkhirDate)
+      .input('PeriodeData', snapshotDate)
       .query(dataQuery);
 
     if (qData.recordset.length > 0) {

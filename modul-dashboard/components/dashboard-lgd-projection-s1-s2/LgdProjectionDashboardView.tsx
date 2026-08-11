@@ -21,6 +21,11 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { LgdProjectionFilterData, WatchlistItem, DonutChartsData, ChartBData, ExecutiveSummaryData } from "@/modul-dashboard/services/dashboard-lgd-projection-s1-s2/lgdProjectionDb.service";
 
+const FLAG_MAP: Record<string, string> = {
+  "CASH RECOVERY": "CASH+RECOVERY",
+  "COLLATERAL RECOVERY": "COLLATERAL+RECOVERY",
+};
+
 export default function LgdProjectionDashboardView({
   initialData,
   initialWatchlistData,
@@ -245,10 +250,13 @@ export default function LgdProjectionDashboardView({
                         isAnimationActive={false}
                       >
                         {initialDonutData.metodeLgd.map((entry, index) => (
-                          <Cell 
-                            key={`cell-${index}`} 
-                            fill={entry.fill} 
-                            onClick={() => fetch(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=FINAL`).catch(console.error)}
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={entry.fill}
+                            onClick={() =>
+                              router.push(`/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=FINAL`)
+                            }
+                            // onClick={() => window.open(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=FINAL`, '_blank')}
                             style={{ cursor: 'pointer' }}
                           />
                         ))}
@@ -304,17 +312,18 @@ export default function LgdProjectionDashboardView({
                         isAnimationActive={false}
                       >
                         {initialDonutData.komponenPengurang.map((entry, index) => (
-                          <Cell 
-                            key={`cell-${index}`} 
-                            fill={entry.fill} 
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={entry.fill}
                             onClick={() => {
-                              if (entry.name === "CASH RECOVERY") {
-                                fetch(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=CASH+RECOVERY`).catch(console.error);
-                              } else if (entry.name === "COLLATERAL RECOVERY") {
-                                fetch(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=COLLATERAL+RECOVERY`).catch(console.error);
+                              const flag = FLAG_MAP[entry.name];
+                              if (flag) {
+                                router.push(
+                                  `/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=${flag}`
+                                );
                               }
                             }}
-                            style={{ cursor: entry.name === "CASH RECOVERY" || entry.name === "COLLATERAL RECOVERY" ? 'pointer' : 'default' }}
+                            style={{ cursor: FLAG_MAP[entry.name] ? 'pointer' : 'default' }}
                           />
                         ))}
                       </Pie>
