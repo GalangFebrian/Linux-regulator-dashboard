@@ -1,6 +1,6 @@
 import React from "react";
-import StagingIntegrityView from "@/report/components/laporan-staging-integrity/StagingIntegrityView";
-import { getLaporanStagingIntegrityFromDB } from "@/report/services/laporan-staging-integrity/stagingIntegrityDb.service";
+import StagingIntegrityView from "@/lib/laporan-staging-integrity/components/StagingIntegrityView";
+import { getLaporanStagingIntegrityFromDB } from "@/lib/laporan-staging-integrity/services/stagingIntegrityDb.service";
 
 export const metadata = {
   title: "Laporan Staging Integrity | Regulator Dashboard",

@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
-import KlasifikasiKondisiView from "@/report/components/laporan-klasifikasi-kondisi-aset/KlasifikasiKondisiView";
-import { getLaporanKlasifikasiKondisiFromDB } from "@/report/services/laporan-klasifikasi-kondisi-aset/klasifikasiKondisiDb.service";
+import KlasifikasiKondisiView from "@/lib/laporan-klasifikasi-kondisi-aset/components/KlasifikasiKondisiView";
+import { getLaporanKlasifikasiKondisiFromDB } from "@/lib/laporan-klasifikasi-kondisi-aset/services/klasifikasiKondisiDb.service";
 
 export const metadata = {
   title: "Laporan Klasifikasi Kondisi Aset | Regulator Dashboard",

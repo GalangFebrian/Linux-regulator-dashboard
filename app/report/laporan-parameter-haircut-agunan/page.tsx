@@ -1,5 +1,5 @@
-import { getLaporanHaircutAgunanFromDB } from "@/report/services/laporan-parameter-haircut-agunan/haircutAgunanDb.service";
-import HaircutAgunanView from "@/report/components/laporan-parameter-haircut-agunan/HaircutAgunanView";
+import { getLaporanHaircutAgunanFromDB } from "@/lib/laporan-parameter-haircut-agunan/services/haircutAgunanDb.service";
+import HaircutAgunanView from "@/lib/laporan-parameter-haircut-agunan/components/HaircutAgunanView";
 
 export default async function LaporanParameterHaircutAgunanPage({
   searchParams,

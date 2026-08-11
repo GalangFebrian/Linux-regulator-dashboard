@@ -1,6 +1,6 @@
 import React from "react";
-import UjiZeroRibaView from "@/report/components/laporan-uji-zero-riba/UjiZeroRibaView";
-import { getLaporanUjiZeroRibaFromDB } from "@/report/services/laporan-uji-zero-riba/ujiZeroRibaDb.service";
+import UjiZeroRibaView from "@/lib/laporan-uji-zero-riba/components/UjiZeroRibaView";
+import { getLaporanUjiZeroRibaFromDB } from "@/lib/laporan-uji-zero-riba/services/ujiZeroRibaDb.service";
 
 export const metadata = {
   title: "Laporan Uji Verifikasi Zero-Riba | Regulator Dashboard",

@@ -1,5 +1,5 @@
-import { getLaporanJurnalCkpnSyariahFromDB, getDefaultPeriode } from "@/report/services/laporan-rekonsiliasi-delta-ckpn/jurnalCkpnSyariahDb.service";
-import JurnalCkpnSyariahView from "@/report/components/laporan-rekonsiliasi-delta-ckpn/JurnalCkpnSyariahView";
+import { getLaporanJurnalCkpnSyariahFromDB, getDefaultPeriode } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
+import JurnalCkpnSyariahView from "@/lib/laporan-rekonsiliasi-delta-ckpn/components/JurnalCkpnSyariahView";
 
 export default async function LaporanRekonsiliasiDeltaCkpnPage({
   searchParams,

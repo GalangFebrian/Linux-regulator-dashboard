@@ -1,5 +1,5 @@
-import { getLaporanLgdFloorDashboardFromDB } from "@/modul-dashboard/services/dashboard-lgd-floor/lgdFloorDashboardDb.service";
-import LgdFloorDashboardView from "@/modul-dashboard/components/dashboard-lgd-floor/LgdFloorDashboardView";
+import { getLaporanLgdFloorDashboardFromDB } from "@/lib/dashboard-lgd-floor/services/lgdFloorDashboardDb.service";
+import LgdFloorDashboardView from "@/lib/dashboard-lgd-floor/components/LgdFloorDashboardView";
 
 export default async function DashboardLgdFloorPage() {
   const data = await getLaporanLgdFloorDashboardFromDB();

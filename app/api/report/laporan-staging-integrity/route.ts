@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanStagingIntegrityFromDB, searchRekeningStagingIntegrity } from "@/report/services/laporan-staging-integrity/stagingIntegrityDb.service";
+import { getLaporanStagingIntegrityFromDB, searchRekeningStagingIntegrity } from "@/lib/laporan-staging-integrity/services/stagingIntegrityDb.service";
 import ExcelJS from "exceljs";
 
 const formatDate = (dateStr: string) => {
@@ -47,20 +47,20 @@ export async function GET(req: Request) {
       sampel.ketetapanPembentukanCkpn = "Bank akan menghitung Expected Credit Loss atas kelancaran ekspansi pabrik pengolahan kelapa ini secara terbatas untuk profil risiko 12 bulan ke depan, mencerminkan kualitas portofolio sektor riil yang masih beroperasi optimal.";
       sampel.catatanAuditor = "Rule engine staging terbukti handal. Sistem memverifikasi empat lapis parameter (Kolek, DPD, Watchlist, Restrukturisasi) sebelum mengizinkan sebuah fasilitas menikmati parameter 12-Month PD. Tidak ditemukan kegagalan kontrol (control deficiency).";
     } else {
-      sampel = { 
+      sampel = {
         noRekening: "N/A",
         sektorRiil: "N/A",
-        konfirmasiTrigger: { hariTunggakanDpd: 0, kolektibilitasOjk: "N/A", statusRestrukturisasi: false, statusWatchlistInternal: false }, 
+        konfirmasiTrigger: { hariTunggakanDpd: 0, kolektibilitasOjk: "N/A", statusRestrukturisasi: false, statusWatchlistInternal: false },
         eksekusiRuleEngine: { deteksiSicr: "N/A", alokasiPsakStage: "N/A", assignmentParameterPd: "N/A" },
         ketetapanPembentukanCkpn: "N/A",
         catatanAuditor: "N/A"
       };
     }
   } else {
-    sampel = { 
+    sampel = {
       noRekening: "N/A",
       sektorRiil: "N/A",
-      konfirmasiTrigger: { hariTunggakanDpd: 0, kolektibilitasOjk: "N/A", statusRestrukturisasi: false, statusWatchlistInternal: false }, 
+      konfirmasiTrigger: { hariTunggakanDpd: 0, kolektibilitasOjk: "N/A", statusRestrukturisasi: false, statusWatchlistInternal: false },
       eksekusiRuleEngine: { deteksiSicr: "N/A", alokasiPsakStage: "N/A", assignmentParameterPd: "N/A" },
       ketetapanPembentukanCkpn: "N/A",
       catatanAuditor: "N/A"
@@ -198,19 +198,19 @@ export async function GET(req: Request) {
     sheet.getCell(`B${row}`).value = test.label;
     sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF475569" } };
     sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
-    
+
     sheet.mergeCells(`E${row}:F${row}`);
     sheet.getCell(`E${row}`).value = `${test.val} (PASSED)`;
     sheet.getCell(`E${row}`).font = { size: 9, bold: true, color: { argb: "FF15803D" } }; // green-700
     sheet.getCell(`E${row}`).alignment = { horizontal: "right" };
     sheet.getCell(`E${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
 
-    for(let c=2; c<=6; c++) {
+    for (let c = 2; c <= 6; c++) {
       sheet.getCell(row, c).border = {
         top: { style: "thin", color: { argb: "FFE2E8F0" } },
         bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
-        left: c===2 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
-        right: c===6 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
+        left: c === 2 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
+        right: c === 6 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
       };
     }
     row++;
@@ -222,16 +222,16 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).value = "Keputusan Sistem:";
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF92400E" } }; // amber-800
   sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
-  for(let c=2; c<=6; c++) sheet.getCell(row, c).border = { top: { style: "thin", color: { argb: "FFFDE047" } }, left: c===2?{style:"thin",color:{argb:"FFFDE047"}}:undefined, right: c===6?{style:"thin",color:{argb:"FFFDE047"}}:undefined };
+  for (let c = 2; c <= 6; c++) sheet.getCell(row, c).border = { top: { style: "thin", color: { argb: "FFFDE047" } }, left: c === 2 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined, right: c === 6 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined };
   row++;
 
-  sheet.mergeCells(`B${row}:F${row+1}`);
+  sheet.mergeCells(`B${row}:F${row + 1}`);
   sheet.getCell(`B${row}`).value = agregasi.keputusanSistem || "Berdasarkan rules engine yang terkonfigurasi, tidak ditemukan fasilitas pada Stage 1 yang memiliki karakteristik perburukan kualitas kredit (SICR) signifikan yang tersembunyi. Alokasi parameter ECL (PD 12-Bulan) dapat dipertanggungjawabkan.";
   sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF78350F" } };
   sheet.getCell(`B${row}`).alignment = { vertical: "top", wrapText: true };
   sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
-  for (let r=row; r<=row+1; r++) {
-    for(let c=2; c<=6; c++) sheet.getCell(r, c).border = { bottom: r===row+1 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined, left: c===2?{style:"thin",color:{argb:"FFFDE047"}}:undefined, right: c===6?{style:"thin",color:{argb:"FFFDE047"}}:undefined };
+  for (let r = row; r <= row + 1; r++) {
+    for (let c = 2; c <= 6; c++) sheet.getCell(r, c).border = { bottom: r === row + 1 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined, left: c === 2 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined, right: c === 6 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined };
   }
   row += 4;
 
@@ -248,7 +248,7 @@ export async function GET(req: Request) {
   sheet.mergeCells(`C${row}:F${row}`);
   sheet.getCell(`C${row}`).value = `${sampel.noRekening || "-"}`;
   sheet.getCell(`C${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
-  for (let c=2; c<=6; c++) sheet.getCell(row, c).border = { bottom: { style: "dashed", color: { argb: "FFCBD5E1" } } };
+  for (let c = 2; c <= 6; c++) sheet.getCell(row, c).border = { bottom: { style: "dashed", color: { argb: "FFCBD5E1" } } };
   row += 2;
 
   // Side by Side section
@@ -256,7 +256,7 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).value = "1. Konfirmasi Trigger Indikator (Data CBS Harian):";
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
   sheet.getCell(`B${row}`).border = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
-  
+
   sheet.mergeCells(`E${row}:F${row}`);
   sheet.getCell(`E${row}`).value = "2. Eksekusi Rule Engine PSAK 413:";
   sheet.getCell(`E${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
@@ -332,18 +332,18 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
   row++;
 
-  sheet.mergeCells(`B${row}:F${row+1}`);
+  sheet.mergeCells(`B${row}:F${row + 1}`);
   sheet.getCell(`B${row}`).value = sampel.ketetapanPembentukanCkpn ? `- ${sampel.ketetapanPembentukanCkpn}` : "-";
   sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF334155" } };
   sheet.getCell(`B${row}`).alignment = { vertical: "top", wrapText: true };
   sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
-  for (let r=row; r<=row+1; r++) {
-    for (let c=2; c<=6; c++) {
+  for (let r = row; r <= row + 1; r++) {
+    for (let c = 2; c <= 6; c++) {
       sheet.getCell(r, c).border = {
-        top: r===row ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
-        bottom: r===row+1 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
-        left: c===2 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
-        right: c===6 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
+        top: r === row ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
+        bottom: r === row + 1 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
+        left: c === 2 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
+        right: c === 6 ? { style: "thin", color: { argb: "FFE2E8F0" } } : undefined,
       };
     }
   }
@@ -354,19 +354,19 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).value = "*Catatan Auditor (KAP Big Four):";
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF166534" } }; // green-800
   sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFAFAFA" } };
-  sheet.getCell(`B${row}`).border = { left: { style: "thick", color: { argb: "FF16A34A" } }, top: {style:"thin", color:{argb:"FFE5E7EB"}}, right: {style:"thin", color:{argb:"FFE5E7EB"}} };
+  sheet.getCell(`B${row}`).border = { left: { style: "thick", color: { argb: "FF16A34A" } }, top: { style: "thin", color: { argb: "FFE5E7EB" } }, right: { style: "thin", color: { argb: "FFE5E7EB" } } };
   row++;
 
-  sheet.mergeCells(`B${row}:F${row+1}`);
+  sheet.mergeCells(`B${row}:F${row + 1}`);
   sheet.getCell(`B${row}`).value = sampel.catatanAuditor || "-";
   sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF334155" } };
   sheet.getCell(`B${row}`).alignment = { vertical: "top", wrapText: true };
   sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFAFAFA" } };
-  for (let r=row; r<=row+1; r++) {
-    for (let c=2; c<=6; c++) {
-      const bLeft = c===2 ? { style: "thick", color: { argb: "FF16A34A" } } as Partial<ExcelJS.Border> : undefined;
-      const bRight = c===6 ? { style: "thin", color: { argb: "FFE5E7EB" } } as Partial<ExcelJS.Border> : undefined;
-      const bBottom = r===row+1 ? { style: "thin", color: { argb: "FFE5E7EB" } } as Partial<ExcelJS.Border> : undefined;
+  for (let r = row; r <= row + 1; r++) {
+    for (let c = 2; c <= 6; c++) {
+      const bLeft = c === 2 ? { style: "thick", color: { argb: "FF16A34A" } } as Partial<ExcelJS.Border> : undefined;
+      const bRight = c === 6 ? { style: "thin", color: { argb: "FFE5E7EB" } } as Partial<ExcelJS.Border> : undefined;
+      const bBottom = r === row + 1 ? { style: "thin", color: { argb: "FFE5E7EB" } } as Partial<ExcelJS.Border> : undefined;
       sheet.getCell(r, c).border = { left: bLeft, right: bRight, bottom: bBottom };
     }
   }

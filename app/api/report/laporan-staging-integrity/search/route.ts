@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { searchRekeningStagingIntegrity } from "@/report/services/laporan-staging-integrity/stagingIntegrityDb.service";
+import { searchRekeningStagingIntegrity } from "@/lib/laporan-staging-integrity/services/stagingIntegrityDb.service";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

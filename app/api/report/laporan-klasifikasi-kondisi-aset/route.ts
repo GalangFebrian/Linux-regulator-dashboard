@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanKlasifikasiKondisiFromDB } from "@/report/services/laporan-klasifikasi-kondisi-aset/klasifikasiKondisiDb.service";
+import { getLaporanKlasifikasiKondisiFromDB } from "@/lib/laporan-klasifikasi-kondisi-aset/services/klasifikasiKondisiDb.service";
 import ExcelJS from "exceljs";
 
 export async function GET(req: Request) {
@@ -81,14 +81,14 @@ export async function GET(req: Request) {
     reportData.data.forEach((item) => {
       const row = sheet.getRow(currentRow);
       row.getCell(1).value = item.gradeKondisi;
-      
+
       row.getCell(2).value = item.jumlahAset;
       row.getCell(2).alignment = centerAlign;
-      
+
       row.getCell(3).value = item.nilaiAwal;
       row.getCell(3).numFmt = '"Rp"#,##0;[Red]-"Rp"#,##0';
       row.getCell(3).alignment = rightAlign;
-      
+
       row.getCell(4).value = item.penurunanFisik;
       row.getCell(4).numFmt = '"Rp"#,##0;[Red]-"Rp"#,##0';
       row.getCell(4).alignment = rightAlign;

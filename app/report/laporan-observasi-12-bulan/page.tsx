@@ -1,6 +1,6 @@
 import React from "react";
-import Observasi12BulanView from "@/report/components/laporan-observasi-12-bulan/Observasi12BulanView";
-import { getLaporanObservasi12BulanFromDB } from "@/report/services/laporan-observasi-12-bulan/observasi12BulanDb.service";
+import Observasi12BulanView from "@/lib/laporan-observasi-12-bulan/components/Observasi12BulanView";
+import { getLaporanObservasi12BulanFromDB } from "@/lib/laporan-observasi-12-bulan/services/observasi12BulanDb.service";
 
 export const metadata = {
   title: "Laporan Observasi 12 Bulan | Regulator Dashboard",

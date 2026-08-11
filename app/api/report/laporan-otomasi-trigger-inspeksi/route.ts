@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanOtomasiTriggerFromDB } from "@/report/services/laporan-otomasi-trigger-inspeksi/otomasiTriggerDb.service";
+import { getLaporanOtomasiTriggerFromDB } from "@/lib/laporan-otomasi-trigger-inspeksi/services/otomasiTriggerDb.service";
 import ExcelJS from "exceljs";
 
 const formatDate = (dateStr: string) => {
@@ -148,13 +148,13 @@ export async function GET(req: Request) {
   sheet.mergeCells(`B${row}:C${row}`);
   const headerJenis = sheet.getCell(`B${row}`);
   headerJenis.value = "Jenis Akad Pembiayaan";
-  
+
   const headerJumlah = sheet.getCell(`D${row}`);
   headerJumlah.value = "Jumlah Tiket Baru";
-  
+
   const headerStatus = sheet.getCell(`E${row}`);
   headerStatus.value = "Status Penugasan";
-  
+
   const headerSla = sheet.getCell(`F${row}`);
   headerSla.value = "Target SLA";
 
@@ -177,14 +177,14 @@ export async function GET(req: Request) {
       sheet.mergeCells(`B${row}:C${row}`);
       const cJenis = sheet.getCell(`B${row}`);
       cJenis.value = item.jenisAkad;
-      
+
       const cJumlah = sheet.getCell(`D${row}`);
       cJumlah.value = item.jumlahTiketBaru;
-      
+
       const cStatus = sheet.getCell(`E${row}`);
       cStatus.value = item.statusPenugasan;
       cStatus.font = { size: 9, bold: true, color: { argb: "FF1E40AF" } }; // Blue color for status
-      
+
       const cSla = sheet.getCell(`F${row}`);
       cSla.value = item.targetSla;
 
@@ -213,10 +213,10 @@ export async function GET(req: Request) {
   sheet.mergeCells(`B${row}:C${row}`);
   const cTotalLabel = sheet.getCell(`B${row}`);
   cTotalLabel.value = "TOTAL";
-  
+
   const cTotalVal = sheet.getCell(`D${row}`);
   cTotalVal.value = data.reduce((acc, curr) => acc + curr.jumlahTiketBaru, 0) || meta.totalTiketOts || 0;
-  
+
   const cEmpty1 = sheet.getCell(`E${row}`);
   const cEmpty2 = sheet.getCell(`F${row}`);
 
@@ -241,19 +241,19 @@ export async function GET(req: Request) {
   row++;
 
   const govText = `1. Sistem secara otomatis mengunci dan menerbitkan perintah peninjauan fisik tanpa campur tangan manual, menutup risiko "data-hiding" atau penundaan pelaporan pembiayaan bermasalah oleh Cabang.\n2. Setiap tiket mewajibkan petugas lapangan mengunggah kondisi fisik riil untuk dikaitkan dengan penyesuaian nilai pemulihan (Asset Condition Penalty) sesuai prinsip kehati-hatian syariah.`;
-  sheet.mergeCells(`B${row}:F${row+2}`);
+  sheet.mergeCells(`B${row}:F${row + 2}`);
   const cGov = sheet.getCell(`B${row}`);
   cGov.value = govText;
   cGov.font = { size: 9, color: { argb: "FF78350F" } };
   cGov.alignment = { vertical: "top", wrapText: true };
   cGov.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
-  for (let r=row-1; r<=row+2; r++) {
-    for (let c=2; c<=6; c++) {
+  for (let r = row - 1; r <= row + 2; r++) {
+    for (let c = 2; c <= 6; c++) {
       const cell = sheet.getCell(r, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
       cell.border = {
-        top: r === row-1 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined,
-        bottom: r === row+2 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined,
+        top: r === row - 1 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined,
+        bottom: r === row + 2 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined,
         left: c === 2 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined,
         right: c === 6 ? { style: "thin", color: { argb: "FFFDE047" } } : undefined,
       };

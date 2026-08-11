@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanObservasi12BulanFromDB } from "@/report/services/laporan-observasi-12-bulan/observasi12BulanDb.service";
+import { getLaporanObservasi12BulanFromDB } from "@/lib/laporan-observasi-12-bulan/services/observasi12BulanDb.service";
 import ExcelJS from "exceljs";
 
 export async function GET(req: Request) {
@@ -227,18 +227,18 @@ export async function GET(req: Request) {
   row += 3;
 
   // Pernyataan Kepatuhan Box
-  sheet.mergeCells(`B${row}:F${row+2}`);
+  sheet.mergeCells(`B${row}:F${row + 2}`);
   const kepatuhan = sheet.getCell(`B${row}`);
   kepatuhan.value = reportData.pernyataanKepatuhan;
   kepatuhan.font = { size: 9, italic: true, color: { argb: "FF0F766E" } };
   kepatuhan.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
-  for (let r = row; r <= row+2; r++) {
+  for (let r = row; r <= row + 2; r++) {
     for (let c = 2; c <= 6; c++) {
       const cell = sheet.getCell(r, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDFA" } };
       cell.border = {
         top: r === row ? { style: "thin", color: { argb: "FF5EEAD4" } } : undefined,
-        bottom: r === row+2 ? { style: "thin", color: { argb: "FF5EEAD4" } } : undefined,
+        bottom: r === row + 2 ? { style: "thin", color: { argb: "FF5EEAD4" } } : undefined,
         left: c === 2 ? { style: "thin", color: { argb: "FF5EEAD4" } } : undefined,
         right: c === 6 ? { style: "thin", color: { argb: "FF5EEAD4" } } : undefined,
       };
@@ -247,11 +247,13 @@ export async function GET(req: Request) {
   row += 4;
 
   const buffer = await workbook.xlsx.writeBuffer();
-  
+
+  const filenameDate = cetakDateParam || new Date().toISOString().split('T')[0];
+
   return new NextResponse(buffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="LAPORAN REKONSILIASI PENUTUPAN JENDELA OBSERVASI 12 BULAN_${meta.tanggalCetak || 'Undated'}.xlsx"`
+      "Content-Disposition": `attachment; filename="LAPORAN REKONSILIASI PENUTUPAN JENDELA OBSERVASI 12 BULAN_${filenameDate}.xlsx"`
     }
   });
 }

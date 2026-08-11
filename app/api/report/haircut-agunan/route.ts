@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanHaircutAgunanFromDB } from "@/report/services/laporan-parameter-haircut-agunan/haircutAgunanDb.service";
+import { getLaporanHaircutAgunanFromDB } from "@/lib/laporan-parameter-haircut-agunan/services/haircutAgunanDb.service";
 import ExcelJS from "exceljs";
 
 export async function GET(req: Request) {

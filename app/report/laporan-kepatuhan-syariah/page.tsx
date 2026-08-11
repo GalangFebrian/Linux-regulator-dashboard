@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
-import KepatuhanSyariahView from "@/report/components/laporan-kepatuhan-syariah/KepatuhanSyariahView";
-import { getLaporanKepatuhanSyariahFromDB } from "@/report/services/laporan-kepatuhan-syariah/kepatuhanSyariahDb.service";
+import KepatuhanSyariahView from "@/lib/laporan-kepatuhan-syariah/components/KepatuhanSyariahView";
+import { getLaporanKepatuhanSyariahFromDB } from "@/lib/laporan-kepatuhan-syariah/services/kepatuhanSyariahDb.service";
 
 export const metadata = {
   title: "Laporan Kepatuhan Syariah | Regulator Dashboard",

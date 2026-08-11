@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { searchRekeningFinalCkpn } from "@/report/services/laporan-final-ckpn/finalCkpnDb.service";
+import { searchRekeningFinalCkpn } from "@/lib/laporan-final-ckpn/services/finalCkpnDb.service";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

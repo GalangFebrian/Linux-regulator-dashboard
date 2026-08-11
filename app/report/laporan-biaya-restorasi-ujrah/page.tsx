@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
-import BiayaRestorasiUjrahView from "@/report/components/laporan-biaya-restorasi-ujrah/BiayaRestorasiUjrahView";
-import { getLaporanBiayaRestorasiUjrahFromDB } from "@/report/services/laporan-biaya-restorasi-ujrah/biayaRestorasiUjrahDb.service";
+import BiayaRestorasiUjrahView from "@/lib/laporan-biaya-restorasi-ujrah/components/BiayaRestorasiUjrahView";
+import { getLaporanBiayaRestorasiUjrahFromDB } from "@/lib/laporan-biaya-restorasi-ujrah/services/biayaRestorasiUjrahDb.service";
 
 export const metadata = {
   title: "Laporan Biaya Restorasi & Ujrah | Regulator Dashboard",

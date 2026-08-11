@@ -1,6 +1,6 @@
-import { getLaporanLgdFloorValidationFromDB } from "@/report/services/laporan-lgd-floor-validation/lgdFloorValidationDb.service";
-import LgdFloorValidationView from "@/report/components/laporan-lgd-floor-validation/LgdFloorValidationView";
-import { getDefaultPeriode } from "@/report/services/laporan-rekonsiliasi-delta-ckpn/jurnalCkpnSyariahDb.service";
+import { getLaporanLgdFloorValidationFromDB } from "@/lib/laporan-lgd-floor-validation/services/lgdFloorValidationDb.service";
+import LgdFloorValidationView from "@/lib/laporan-lgd-floor-validation/components/LgdFloorValidationView";
+import { getDefaultPeriode } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
 
 export default async function LaporanLgdFloorValidationPage({
   searchParams,

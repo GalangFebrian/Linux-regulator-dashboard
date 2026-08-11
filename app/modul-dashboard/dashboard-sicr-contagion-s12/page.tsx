@@ -1,6 +1,6 @@
 import React from 'react';
-import SicrContagionDashboardView from '@/modul-dashboard/components/dashboard-sicr-contagion-s12/SicrContagionDashboardView';
-import { getSicrContagionData } from '@/modul-dashboard/services/dashboard-sicr-contagion-s12/sicrContagionDb.service';
+import SicrContagionDashboardView from '@/lib/dashboard-sicr-contagion-s12/components/SicrContagionDashboardView';
+import { getSicrContagionData } from '@/lib/dashboard-sicr-contagion-s12/services/sicrContagionDb.service';
 
 export const metadata = {
   title: 'SICR Contagion & Staging Report',

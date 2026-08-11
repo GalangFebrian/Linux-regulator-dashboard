@@ -1,6 +1,6 @@
 import React from "react";
-import LgdProjectionDashboardView from "@/modul-dashboard/components/dashboard-lgd-projection-s1-s2/LgdProjectionDashboardView";
-import { getLgdProjectionFilters, getLgdProjectionWatchlist, getLgdProjectionDonutData, getLgdProjectionChartBData, getLgdProjectionExecutiveSummary } from "@/modul-dashboard/services/dashboard-lgd-projection-s1-s2/lgdProjectionDb.service";
+import LgdProjectionDashboardView from "@/lib/dashboard-lgd-projection-s1-s2/components/LgdProjectionDashboardView";
+import { getLgdProjectionFilters, getLgdProjectionWatchlist, getLgdProjectionDonutData, getLgdProjectionChartBData, getLgdProjectionExecutiveSummary } from "@/lib/dashboard-lgd-projection-s1-s2/services/lgdProjectionDb.service";
 export const dynamic = 'force-dynamic';
 export default async function DashboardLgdProjectionPage({ searchParams }: { searchParams: Promise<{ akad?: string, date?: string }> }) {
   const params = await searchParams;

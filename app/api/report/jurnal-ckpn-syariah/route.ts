@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
-import { getLaporanJurnalCkpnSyariahFromDB } from "@/report/services/laporan-rekonsiliasi-delta-ckpn/jurnalCkpnSyariahDb.service";
+import { getLaporanJurnalCkpnSyariahFromDB } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);

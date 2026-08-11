@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanFinalCkpnFromDB } from "@/report/services/laporan-final-ckpn/finalCkpnDb.service";
+import { getLaporanFinalCkpnFromDB, searchRekeningFinalCkpn } from "@/lib/laporan-final-ckpn/services/finalCkpnDb.service";
 import ExcelJS from "exceljs";
 
 const formatCurrency = (value: number) => {
@@ -22,11 +22,65 @@ export async function GET(req: Request) {
   const periodeStart = searchParams.get("periodeStart") || "";
   const periodeEnd = searchParams.get("periodeEnd") || "";
   const printDateParam = searchParams.get("printDate") || new Date().toISOString().split('T')[0];
+  const noRekening = searchParams.get("noRekening");
 
   const reportData = await getLaporanFinalCkpnFromDB(periodeStart, periodeEnd);
   const meta = reportData.meta;
   const kons = reportData.konsolidasiData;
-  const samp = reportData.sampelAudit;
+
+  let samp: any = null;
+  if (noRekening) {
+    const searchData = await searchRekeningFinalCkpn(noRekening);
+    if (searchData) {
+      samp = {
+          noRekening: searchData.No_Rekening || noRekening,
+          sektorRiil: "N/A",
+          kolektibilitas: searchData.Kol || "N/A",
+          konfirmasiStaging: {
+            stage: `Stage ${searchData.Stage}`,
+            ultimateEad: searchData.Ultimate_EAD || 0,
+            pdRate: searchData.PD_Rate || 0,
+            lgdRate: searchData.LGD_Rate || 0,
+          },
+          ujiRekalkulasi: {
+            formulaStr: `(${formatCurrency(searchData.Ultimate_EAD || 0)}) x (${(searchData.PD_Rate || 0).toFixed(6)}) x (${(searchData.LGD_Rate || 0).toFixed(2)})`,
+            hasilKalkulasi: searchData.Hasil_Kalkulasi || 0,
+            variance: searchData.Variance_Status === 'MATCH' ? 0 : (searchData.Variance_Nominal || 0),
+            varianceStatus: searchData.Variance_Status || 'MATCH',
+          },
+          penetapanAkhir: {
+            statusTagging: "[ ECL_COMPUTED_AND_LOCKED ]",
+            keterangan: `Bank wajib membukukan pencadangan sebesar ${formatCurrency(searchData.Hasil_Kalkulasi || 0)} untuk memitigasi risiko penurunan arus kas atas fasilitas ini.`,
+            catatanOtoritas: "Arsitektur sistem PSAK 413 yang dikembangkan membuktikan tata kelola (Governance) yang sangat superior. Proses perkalian PD x LGD x EAD sepenuhnya transparan, mudah direproduksi oleh auditor (Reproducible), dan dijamin 100% menggunakan basis eksposur Halal (bebas proyeksi margin).",
+          }
+      };
+    }
+  }
+
+  if (!samp) {
+    samp = {
+          noRekening: "-",
+          sektorRiil: "-",
+          kolektibilitas: "-",
+          konfirmasiStaging: {
+            stage: "-",
+            ultimateEad: 0,
+            pdRate: 0,
+            lgdRate: 0,
+          },
+          ujiRekalkulasi: {
+            formulaStr: "-",
+            hasilKalkulasi: 0,
+            variance: 0,
+            varianceStatus: "MATCH",
+          },
+          penetapanAkhir: {
+            statusTagging: "-",
+            keterangan: "-",
+            catatanOtoritas: "-",
+          }
+    };
+  }
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Final CKPN", {
@@ -110,7 +164,7 @@ export async function GET(req: Request) {
   sheet.mergeCells(`C${row}:F${row}`);
   sheet.getCell(`C${row}`).value = `: ${meta?.validatorSistem || "-"}`;
   sheet.getCell(`C${row}`).font = { size: 9, bold: true, color: { argb: "FF15803D" } };
-  
+
   row += 4;
 
   sheet.mergeCells(`B${row}:F${row}`);
@@ -131,7 +185,7 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).font = { size: 11, bold: true };
   sheet.getCell(`E${row}`).value = `${kons.totalFasilitasDiproses.toLocaleString("id-ID")} Rekening`;
   sheet.getCell(`E${row}`).font = { size: 11, bold: true };
-  
+
   row++;
   for (let c = 2; c <= 6; c++) {
     sheet.getCell(row, c).border = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
@@ -143,10 +197,10 @@ export async function GET(req: Request) {
     sheet.getCell(`B${row}`).value = `[${stage.stage}] CKPN STAGE ${stage.stage} (${stage.label})`;
     sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
     sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
-    
+
     for (let c = 2; c <= 6; c++) {
-        const cell = sheet.getCell(row, c);
-        cell.border = { ...cell.border, top: { style: "thin", color: { argb: "FFE2E8F0" } } };
+      const cell = sheet.getCell(row, c);
+      cell.border = { ...cell.border, top: { style: "thin", color: { argb: "FFE2E8F0" } } };
     }
     row++;
 
@@ -164,7 +218,7 @@ export async function GET(req: Request) {
     sheet.getCell(`B${row}`).value = `- Rata-rata Beban CKPN`;
     sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF475569" } };
     sheet.getCell(`B${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
-    
+
     sheet.mergeCells(`E${row}:F${row}`);
     sheet.getCell(`E${row}`).value = {
       richText: [
@@ -174,10 +228,10 @@ export async function GET(req: Request) {
     };
     sheet.getCell(`E${row}`).alignment = { horizontal: "right" };
     sheet.getCell(`E${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
-    
+
     for (let c = 2; c <= 6; c++) {
-        const cell = sheet.getCell(row, c);
-        cell.border = { ...cell.border, bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
+      const cell = sheet.getCell(row, c);
+      cell.border = { ...cell.border, bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
     }
 
     row += 2;
@@ -185,12 +239,12 @@ export async function GET(req: Request) {
 
   const stageKeys = kons.stages.map(s => s.stage).join("+");
   const stageCountPlusOne = kons.stages.length + 1;
-  
+
   sheet.mergeCells(`B${row}:D${row}`);
   sheet.getCell(`B${row}`).value = `[${stageCountPlusOne}] TOTAL CKPN (ECL) WAJIB BENTUK (${stageKeys})`;
   sheet.getCell(`B${row}`).font = { size: 10, bold: true, color: { argb: "FFFFFFFF" } };
   sheet.getCell(`B${row}`).alignment = { vertical: "middle" };
-  
+
   sheet.mergeCells(`E${row}:F${row}`);
   sheet.getCell(`E${row}`).value = formatCurrency(kons.totalCkpnWajibBentuk);
   sheet.getCell(`E${row}`).font = { size: 12, bold: true, color: { argb: "FFFACC15" } };
@@ -200,7 +254,7 @@ export async function GET(req: Request) {
     const cell = sheet.getCell(row, c);
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
   }
-  
+
   const endRowA = row;
   for (let r = startRowA; r <= endRowA; r++) {
     sheet.getCell(r, 2).border = { ...sheet.getCell(r, 2).border, left: { style: "thin", color: { argb: "FFCBD5E1" } } };
@@ -230,15 +284,6 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).value = samp.noRekening;
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
   row++;
-  
-  sheet.mergeCells(`B${row}:F${row}`);
-  sheet.getCell(`B${row}`).value = "Sektor Riil";
-  sheet.getCell(`B${row}`).font = { size: 8, color: { argb: "FF64748B" } };
-  row++;
-  sheet.mergeCells(`B${row}:F${row}`);
-  sheet.getCell(`B${row}`).value = samp.sektorRiil;
-  sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
-  row++;
 
   sheet.mergeCells(`B${row}:F${row}`);
   sheet.getCell(`B${row}`).value = "Kolektibilitas";
@@ -257,12 +302,12 @@ export async function GET(req: Request) {
   sheet.mergeCells(`B${row}:C${row}`);
   sheet.getCell(`B${row}`).value = "1. Konfirmasi Staging & Parameter (Input):";
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
-  
+
   sheet.mergeCells(`E${row}:F${row}`);
   sheet.getCell(`E${row}`).value = "2. Uji Rekalkulasi (Re-computation Test):";
   sheet.getCell(`E${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
   row++;
-  
+
   for (let c of [2, 3, 5, 6]) {
     sheet.getCell(row, c).border = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
   }
@@ -275,7 +320,7 @@ export async function GET(req: Request) {
   sheet.getCell(`C${row}`).alignment = { horizontal: "right" };
   sheet.getCell(`B${row}`).border = { bottom: { style: "thin", color: { argb: "FFF1F5F9" } } };
   sheet.getCell(`C${row}`).border = { bottom: { style: "thin", color: { argb: "FFF1F5F9" } } };
-  
+
   sheet.getCell(`E${row}`).value = "- Formula";
   sheet.getCell(`E${row}`).font = { size: 8, color: { argb: "FF475569" } };
   sheet.getCell(`F${row}`).value = samp.ujiRekalkulasi.formulaStr;
@@ -292,7 +337,7 @@ export async function GET(req: Request) {
   sheet.getCell(`C${row}`).alignment = { horizontal: "right" };
   sheet.getCell(`B${row}`).border = { bottom: { style: "thin", color: { argb: "FFF1F5F9" } } };
   sheet.getCell(`C${row}`).border = { bottom: { style: "thin", color: { argb: "FFF1F5F9" } } };
-  
+
   sheet.getCell(`E${row}`).value = "- Hasil Kalkulasi Engine LGD";
   sheet.getCell(`E${row}`).font = { size: 8, color: { argb: "FF475569" } };
   sheet.getCell(`F${row}`).value = formatCurrency(samp.ujiRekalkulasi.hasilKalkulasi);
@@ -309,18 +354,22 @@ export async function GET(req: Request) {
   sheet.getCell(`C${row}`).alignment = { horizontal: "right" };
   sheet.getCell(`B${row}`).border = { bottom: { style: "thin", color: { argb: "FFF1F5F9" } } };
   sheet.getCell(`C${row}`).border = { bottom: { style: "thin", color: { argb: "FFF1F5F9" } } };
-  
+
   sheet.getCell(`E${row}`).value = "Variance thd Manual Excel";
   sheet.getCell(`E${row}`).font = { size: 8, bold: true, color: { argb: "FF1E293B" } };
-  
+
+  const isMatch = samp.ujiRekalkulasi.varianceStatus === 'MATCH';
+  const colorArgb = isMatch ? "FF15803D" : "FFDC2626";
+  const varianceStatusText = samp.ujiRekalkulasi.varianceStatus || 'MATCH';
+
   sheet.getCell(`F${row}`).value = {
     richText: [
-      { font: { size: 8, bold: true, color: { argb: "FF15803D" } }, text: `${formatCurrency(samp.ujiRekalkulasi.variance)} ` },
-      { font: { size: 8, bold: true, color: { argb: "FF15803D" } }, text: `(MATCH)` }
+      { font: { size: 8, bold: true, color: { argb: colorArgb } }, text: `${formatCurrency(samp.ujiRekalkulasi.variance)} ` },
+      { font: { size: 8, bold: true, color: { argb: colorArgb } }, text: `(${varianceStatusText})` }
     ]
   };
   sheet.getCell(`F${row}`).alignment = { horizontal: "right" };
-  
+
   sheet.getCell(`E${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
   sheet.getCell(`F${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
   sheet.getCell(`E${row}`).border = { top: { style: "thin", color: { argb: "FFE2E8F0" } } };
@@ -357,18 +406,18 @@ export async function GET(req: Request) {
   sheet.mergeCells(`B${row}:D${row}`);
   sheet.getCell(`B${row}`).value = "- Status Tagging Engine";
   sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF475569" } };
-  
+
   sheet.mergeCells(`E${row}:F${row}`);
   sheet.getCell(`E${row}`).value = samp.penetapanAkhir.statusTagging;
   sheet.getCell(`E${row}`).font = { size: 9, bold: true, color: { argb: "FF1D4ED8" } };
   sheet.getCell(`E${row}`).alignment = { horizontal: "right" };
-  
-  for(let c=2; c<=6; c++){
+
+  for (let c = 2; c <= 6; c++) {
     sheet.getCell(row, c).border = { ...sheet.getCell(row, c).border, bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
   }
   row++;
 
-  sheet.mergeCells(`B${row}:F${row+1}`);
+  sheet.mergeCells(`B${row}:F${row + 1}`);
   sheet.getCell(`B${row}`).value = "- " + samp.penetapanAkhir.keterangan;
   sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF475569" } };
   sheet.getCell(`B${row}`).alignment = { vertical: "top", wrapText: true };
@@ -383,12 +432,12 @@ export async function GET(req: Request) {
     sheet.getCell(startRowB, c).border = { ...sheet.getCell(startRowB, c).border, top: { style: "thin", color: { argb: "FFCBD5E1" } } };
     sheet.getCell(endRowB, c).border = { ...sheet.getCell(endRowB, c).border, bottom: { style: "thin", color: { argb: "FFCBD5E1" } } };
   }
-  
+
   row += 2;
 
-  sheet.mergeCells(`B${row}:F${row+3}`);
+  sheet.mergeCells(`B${row}:F${row + 3}`);
   const catatanCell = sheet.getCell(`B${row}`);
-  
+
   for (let r = row; r <= row + 3; r++) {
     for (let c = 2; c <= 6; c++) {
       const cell = sheet.getCell(r, c);

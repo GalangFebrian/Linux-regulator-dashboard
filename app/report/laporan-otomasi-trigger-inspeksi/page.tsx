@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
-import OtomasiTriggerView from "@/report/components/laporan-otomasi-trigger-inspeksi/OtomasiTriggerView";
-import { getLaporanOtomasiTriggerFromDB } from "@/report/services/laporan-otomasi-trigger-inspeksi/otomasiTriggerDb.service";
+import OtomasiTriggerView from "@/lib/laporan-otomasi-trigger-inspeksi/components/OtomasiTriggerView";
+import { getLaporanOtomasiTriggerFromDB } from "@/lib/laporan-otomasi-trigger-inspeksi/services/otomasiTriggerDb.service";
 
 export const metadata = {
   title: "Laporan Otomasi Trigger Inspeksi | Regulator Dashboard",

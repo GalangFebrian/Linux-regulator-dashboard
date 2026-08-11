@@ -1,6 +1,6 @@
 import React from "react";
-import UjiMevSyariahView from "@/report/components/laporan-uji-mev-syariah/UjiMevSyariahView";
-import { getLaporanUjiMevSyariahFromDB } from "@/report/services/laporan-uji-mev-syariah/ujiMevSyariahDb.service";
+import UjiMevSyariahView from "@/lib/laporan-uji-mev-syariah/components/UjiMevSyariahView";
+import { getLaporanUjiMevSyariahFromDB } from "@/lib/laporan-uji-mev-syariah/services/ujiMevSyariahDb.service";
 
 export const metadata = {
   title: "Laporan Uji MEV & Discounting Syariah | Regulator Dashboard",

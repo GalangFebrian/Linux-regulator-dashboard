@@ -1,6 +1,6 @@
 import React from "react";
-import AdjustedNrvView from "@/report/components/laporan-adjusted-nrv/AdjustedNrvView";
-import { getLaporanAdjustedNrvFromDB } from "@/report/services/laporan-adjusted-nrv/adjustedNrvDb.service";
+import AdjustedNrvView from "@/lib/laporan-adjusted-nrv/components/AdjustedNrvView";
+import { getLaporanAdjustedNrvFromDB } from "@/lib/laporan-adjusted-nrv/services/adjustedNrvDb.service";
 
 export const metadata = {
   title: "Laporan Adjusted NRV | Regulator Dashboard",

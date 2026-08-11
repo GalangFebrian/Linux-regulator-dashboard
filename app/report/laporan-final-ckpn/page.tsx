@@ -1,6 +1,6 @@
 import React from "react";
-import FinalCkpnView from "@/report/components/laporan-final-ckpn/FinalCkpnView";
-import { getLaporanFinalCkpnFromDB } from "@/report/services/laporan-final-ckpn/finalCkpnDb.service";
+import FinalCkpnView from "@/lib/laporan-final-ckpn/components/FinalCkpnView";
+import { getLaporanFinalCkpnFromDB } from "@/lib/laporan-final-ckpn/services/finalCkpnDb.service";
 
 export const metadata = {
   title: "Laporan Final CKPN | Regulator Dashboard",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanAdjustedNrvFromDB } from "@/report/services/laporan-adjusted-nrv/adjustedNrvDb.service";
+import { getLaporanAdjustedNrvFromDB } from "@/lib/laporan-adjusted-nrv/services/adjustedNrvDb.service";
 import ExcelJS from "exceljs";
 
 const formatCurrency = (value: number) => {
@@ -111,7 +111,7 @@ export async function GET(req: Request) {
   row += 2;
 
   const startRowA = row;
-  
+
   sheet.mergeCells(`B${row}:F${row}`);
   sheet.getCell(`B${row}`).value = `Total Agunan Bermasalah (NPF) yang Diinspeksi : ${agr.totalAgunanDiinspeksi} Objek Agunan`;
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF1E293B" } };
@@ -152,10 +152,10 @@ export async function GET(req: Request) {
   row += 2;
 
   // Catatan Audit
-  sheet.mergeCells(`B${row}:F${row+2}`);
+  sheet.mergeCells(`B${row}:F${row + 2}`);
   const catCell = sheet.getCell(`B${row}`);
-  for(let r=row; r<=row+2; r++) {
-    for(let c=2; c<=6; c++) {
+  for (let r = row; r <= row + 2; r++) {
+    for (let c = 2; c <= 6; c++) {
       const cell = sheet.getCell(r, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
       cell.border = {
@@ -195,12 +195,12 @@ export async function GET(req: Request) {
   row += 2;
 
   const startRowB = row;
-  for(let r=startRowB; r<=startRowB+14; r++) {
-    for(let c=2; c<=6; c++) {
+  for (let r = startRowB; r <= startRowB + 14; r++) {
+    for (let c = 2; c <= 6; c++) {
       sheet.getCell(r, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
     }
   }
-  
+
   // Left col: Agunan ID, Jenis, Status. Right col: Kalkulasi
   const topOfGrid = row;
 
@@ -254,7 +254,7 @@ export async function GET(req: Request) {
   row += 2;
 
   // Yellow solid line separator
-  for(let c=2; c<=6; c++) sheet.getCell(row, c).border = { top: { style: "thin", color: { argb: "FFFCD34D" } } };
+  for (let c = 2; c <= 6; c++) sheet.getCell(row, c).border = { top: { style: "thin", color: { argb: "FFFCD34D" } } };
   row++;
 
   sheet.mergeCells(`B${row}:F${row}`);
@@ -262,15 +262,15 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF78350F" } };
   row++;
 
-  sheet.mergeCells(`B${row}:F${row+1}`);
+  sheet.mergeCells(`B${row}:F${row + 1}`);
   sheet.getCell(`B${row}`).value = samp.keteranganEksekusi;
   sheet.getCell(`B${row}`).font = { size: 9, color: { argb: "FF92400E" } };
   sheet.getCell(`B${row}`).alignment = { vertical: "top", wrapText: true };
   row += 2;
 
   // Inner Box for Engine Result
-  for(let r=row; r<=row+2; r++) {
-    for(let c=2; c<=6; c++) {
+  for (let r = row; r <= row + 2; r++) {
+    for (let c = 2; c <= 6; c++) {
       const cell = sheet.getCell(r, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
       cell.border = {
@@ -289,7 +289,7 @@ export async function GET(req: Request) {
   sheet.getCell(`E${row}`).value = `=${formatCurrency(samp.erosiNilaiDiakui)}`;
   sheet.getCell(`E${row}`).font = { size: 9, bold: true, color: { argb: "FFDC2626" } };
   sheet.getCell(`E${row}`).alignment = { horizontal: "right" };
-  for(let c=2; c<=6; c++) sheet.getCell(row, c).border = { ...sheet.getCell(row, c).border, bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
+  for (let c = 2; c <= 6; c++) sheet.getCell(row, c).border = { ...sheet.getCell(row, c).border, bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
   row++;
 
   sheet.mergeCells(`B${row}:D${row}`);
@@ -305,9 +305,9 @@ export async function GET(req: Request) {
   sheet.getCell(`B${row}`).value = samp.statusValidasi;
   sheet.getCell(`B${row}`).font = { size: 9, bold: true, color: { argb: "FF15803D" } };
   sheet.getCell(`B${row}`).alignment = { horizontal: "right" };
-  
+
   const endRowB = row;
-  
+
   // Draw border for B
   for (let r = startRowB; r <= endRowB; r++) {
     sheet.getCell(r, 2).border = { ...sheet.getCell(r, 2).border, left: { style: "thin", color: { argb: "FFFDE047" } } };

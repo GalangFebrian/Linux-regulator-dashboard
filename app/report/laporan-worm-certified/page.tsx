@@ -1,6 +1,6 @@
 import React from "react";
-import WormCertifiedView from "@/report/components/laporan-worm-certified/WormCertifiedView";
-import { getLaporanWormCertifiedFromDB } from "@/report/services/laporan-worm-certified/wormCertifiedDb.service";
+import WormCertifiedView from "@/lib/laporan-worm-certified/components/WormCertifiedView";
+import { getLaporanWormCertifiedFromDB } from "@/lib/laporan-worm-certified/services/wormCertifiedDb.service";
 
 export const metadata = {
   title: "Laporan WORM Certified (Data Freeze) | Regulator Dashboard",

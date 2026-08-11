@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLaporanLgdFloorValidationFromDB } from "@/report/services/laporan-lgd-floor-validation/lgdFloorValidationDb.service";
+import { getLaporanLgdFloorValidationFromDB } from "@/lib/laporan-lgd-floor-validation/services/lgdFloorValidationDb.service";
 import ExcelJS from "exceljs";
 
 export async function GET(req: Request) {
