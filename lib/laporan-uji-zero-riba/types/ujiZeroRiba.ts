@@ -11,6 +11,7 @@ export interface AgregasiUjiKemurnianData {
     totalRecalculatedHalalBaseline: number;
   };
   selisihKontaminasiRiba: number;
+  statusVariance?: string;
 }
 
 export interface SampelAuditZeroRibaData {
@@ -35,6 +36,7 @@ export interface ReportUjiZeroRibaData {
   meta?: {
     bankName?: string;
     tanggalProses?: string;
+    tanggalProsesEnd?: string;
     tanggalCetak?: string;
     targetPengujian?: string;
     validatorSistem?: string;

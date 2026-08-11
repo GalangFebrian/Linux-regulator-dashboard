@@ -7,8 +7,18 @@ export const metadata = {
   description: "Laporan Uji Verifikasi Basis Bebas Riba (Zero-Riba Baseline Verification)",
 };
 
-export default async function LaporanUjiZeroRibaPage() {
-  const data = await getLaporanUjiZeroRibaFromDB();
+export default async function LaporanUjiZeroRibaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periodeStart?: string; periodeEnd?: string; cetakDate?: string; noRekening?: string }>;
+}) {
+  const resolvedParams = await searchParams;
+  const data = await getLaporanUjiZeroRibaFromDB(
+    resolvedParams.periodeStart,
+    resolvedParams.periodeEnd,
+    resolvedParams.cetakDate,
+    resolvedParams.noRekening
+  );
 
   return (
     <main className="min-h-screen bg-gray-100">

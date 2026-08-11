@@ -2,7 +2,8 @@
 
 import React from "react";
 import { ReportUjiZeroRibaData } from "@/lib/laporan-uji-zero-riba/types/ujiZeroRiba";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -18,8 +19,68 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
   const agregasi = initialData.agregasiData;
   const sampelAudit = initialData.sampelAudit;
 
+  const [periodeStart, setPeriodeStart] = React.useState(meta.tanggalProses || "");
+  const [periodeEnd, setPeriodeEnd] = React.useState(meta.tanggalProsesEnd || "");
+  const [cetakDate, setCetakDate] = React.useState(meta.tanggalCetak || "");
+  const [searchRekening, setSearchRekening] = React.useState("");
+  const [isSearching, setIsSearching] = React.useState(false);
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (meta.tanggalProses) setPeriodeStart(meta.tanggalProses);
+    if (meta.tanggalProsesEnd) setPeriodeEnd(meta.tanggalProsesEnd);
+    if (meta.tanggalCetak) setCetakDate(meta.tanggalCetak);
+  }, [meta.tanggalProses, meta.tanggalProsesEnd, meta.tanggalCetak]);
+
+  const handleSearchRekening = () => {
+    setIsSearching(true);
+    const url = new URL(window.location.href);
+    if (searchRekening) {
+      url.searchParams.set("noRekening", searchRekening);
+    } else {
+      url.searchParams.delete("noRekening");
+    }
+    router.push(url.pathname + url.search);
+    setIsSearching(false);
+  };
+
+  const [isExporting, setIsExporting] = React.useState(false);
+
   const handleExportExcel = async () => {
-    alert("Export feature would be integrated here.");
+    setIsExporting(true);
+    try {
+      let fetchUrl = `/api/report/laporan-uji-zero-riba?periodeStart=${periodeStart}&periodeEnd=${periodeEnd}&cetakDate=${cetakDate}`;
+      if (searchRekening) {
+        fetchUrl += `&noRekening=${searchRekening}`;
+      }
+      const response = await fetch(fetchUrl);
+      if (!response.ok) throw new Error("Gagal mengunduh file");
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+
+      const disposition = response.headers.get("Content-Disposition");
+      let filename = `LAPORAN UJI VERIFIKASI BASIS BEBAS RIBA (ZERO-RIBA BASELINE VERIFICATION)_${cetakDate || new Date().toISOString().split('T')[0]}.xlsx`;
+      if (disposition && disposition.indexOf("attachment") !== -1) {
+        const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+        const matches = filenameRegex.exec(disposition);
+        if (matches != null && matches[1]) {
+          filename = matches[1].replace(/['"]/g, "");
+        }
+      }
+      
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Export error:", error);
+      alert("Terjadi kesalahan saat mengunduh Excel.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -42,10 +103,11 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
             <button
               onClick={handleExportExcel}
-              className="bg-[#00875A] hover:bg-[#006e4a] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+              disabled={isExporting}
+              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
-              Download Excel
+              {isExporting ? "Mengunduh..." : "Download Excel"}
             </button>
           </div>
         </div>
@@ -55,29 +117,67 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
         </div>
 
         {/* Metadata/Filter Box */}
-        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Proses</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalProses}
+        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 w-full">
+            <div className="flex flex-wrap items-start gap-4 xl:gap-6">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={periodeStart}
+                    onChange={(e) => setPeriodeStart(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] w-[130px]"
+                  />
+                  <span className="text-xs font-bold text-slate-500">s/d</span>
+                  <input
+                    type="date"
+                    value={periodeEnd}
+                    onChange={(e) => setPeriodeEnd(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] w-[130px]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
+                <input
+                  type="date"
+                  value={cetakDate}
+                  onChange={(e) => setCetakDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] w-[130px]"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 hidden md:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
+                <div className="bg-white border border-slate-200 px-3 py-1.5 text-[10px] md:text-xs font-bold text-slate-700 shadow-sm whitespace-nowrap h-[30px] flex items-center">
+                  {meta.targetPengujian}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1 hidden lg:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
+                <div className="bg-white border border-slate-200 px-3 py-1.5 text-[10px] md:text-xs font-bold text-green-700 shadow-sm whitespace-nowrap h-[30px] flex items-center">
+                  {meta.validatorSistem}
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalCetak}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.targetPengujian}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-green-700 shadow-sm w-full break-words">
-              {meta.validatorSistem}
+
+            <div className="flex items-center gap-3 shrink-0 xl:ml-auto">
+              <button
+                onClick={() => {
+                  const url = new URL(window.location.href);
+                  if (periodeStart) url.searchParams.set("periodeStart", periodeStart);
+                  if (periodeEnd) url.searchParams.set("periodeEnd", periodeEnd);
+                  if (cetakDate) url.searchParams.set("cetakDate", cetakDate);
+                  router.push(url.pathname + url.search);
+                }}
+                className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center gap-2"
+              >
+                <Filter className="w-4 h-4" />
+                Terapkan Filter
+              </button>
             </div>
           </div>
         </div>
@@ -130,11 +230,13 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-col md:flex-row justify-between items-center bg-green-50 text-slate-800 p-4 rounded border-l-4 border-l-green-600 shadow-sm border border-green-200">
+              <div className={`mt-6 flex flex-col md:flex-row justify-between items-center p-4 rounded border-l-4 shadow-sm border ${agregasi?.statusVariance === 'HARAM' ? 'bg-red-50 text-slate-800 border-l-red-600 border-red-200' : 'bg-green-50 text-slate-800 border-l-green-600 border-green-200'}`}>
                 <span className="font-bold uppercase tracking-wider">[3] SELISIH KONTAMINASI RIBA (VARIANCE)</span>
-                <span className="font-black text-green-700 flex items-center gap-2 mt-2 md:mt-0 text-lg">
+                <span className={`font-black flex items-center gap-2 mt-2 md:mt-0 text-lg ${agregasi?.statusVariance === 'HARAM' ? 'text-red-700' : 'text-green-700'}`}>
                   {formatCurrency(agregasi?.selisihKontaminasiRiba || 0)}
-                  <span className="bg-green-100 px-2 py-0.5 rounded border border-green-300 text-xs">(HALAL)</span>
+                  <span className={`px-2 py-0.5 rounded border text-xs ${agregasi?.statusVariance === 'HARAM' ? 'bg-red-100 border-red-300' : 'bg-green-100 border-green-300'}`}>
+                    ({agregasi?.statusVariance || 'HALAL'})
+                  </span>
                 </span>
               </div>
 
@@ -147,6 +249,35 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-6">
 
+              <div className="mb-6 border-b border-slate-200 pb-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div>
+                    <label className="block text-sm text-slate-600 mb-2">
+                      Cari No. Rekening
+                    </label>
+                    <div className="flex flex-col md:flex-row gap-2">
+                      <input
+                        type="text"
+                        placeholder="Masukkan No Rekening..."
+                        value={searchRekening}
+                        onChange={(e) => setSearchRekening(e.target.value)}
+                        className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#00875A]"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSearchRekening();
+                        }}
+                      />
+                      <button
+                        onClick={handleSearchRekening}
+                        disabled={isSearching}
+                        className="bg-slate-800 hover:bg-slate-900 text-white px-6 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400 whitespace-nowrap"
+                      >
+                        {isSearching ? "Mencari..." : "Cari"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-dashed border-slate-300">
                 <div className="space-y-2">
                   <div className="flex flex-col">
@@ -154,7 +285,7 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
                     <span className="font-bold text-slate-800">{sampelAudit?.noRekening}</span>
                   </div>
                   <div className="flex flex-col mt-2">
-                    <span className="text-slate-500">Sektor Riil</span>
+                    <span className="text-slate-500">Segmen</span>
                     <span className="font-bold text-slate-800">{sampelAudit?.sektorRiil}</span>
                   </div>
                 </div>

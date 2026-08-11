@@ -88,9 +88,9 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                 <button 
                   onClick={handleExportExcel}
                   disabled={isExporting}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 md:px-6 py-2.5 rounded shadow-sm text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:bg-emerald-400"
+                  className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
                 >
-                  <FileSpreadsheet size={16} />
+                  <FileSpreadsheet className="w-4 h-4" />
                   {isExporting ? "Mengunduh..." : "Download Excel"}
                 </button>
           </div>
@@ -159,7 +159,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                   if (cetakDate) url.searchParams.set("cetakDate", cetakDate);
                   router.push(url.pathname + url.search);
                 }}
-                className="text-xs font-bold bg-[#1E293B] hover:bg-slate-800 text-white px-4 py-2 rounded transition-colors shadow-sm flex items-center gap-2"
+                className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center gap-2"
               >
                 <Filter className="w-4 h-4" />
                 Terapkan Filter
@@ -254,24 +254,33 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-6">
 
-              <div className="flex flex-col md:flex-row gap-2 mb-4 border-b border-slate-200 pb-6">
-                <input
-                  type="text"
-                  placeholder="Masukkan Nomor Rekening..."
-                  value={searchRekening}
-                  onChange={(e) => setSearchRekening(e.target.value)}
-                  className="border border-slate-300 rounded px-3 py-2 text-sm w-full md:w-80 shadow-sm focus:outline-none focus:border-[#00875A]"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSearchRekening();
-                  }}
-                />
-                <button
-                  onClick={handleSearchRekening}
-                  disabled={isSearching}
-                  className="bg-[#1E293B] hover:bg-slate-800 text-white px-4 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400"
-                >
-                  {isSearching ? "Mencari..." : "Cari Data"}
-                </button>
+              <div className="mb-6 border-b border-slate-200 pb-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div>
+                    <label className="block text-sm text-slate-600 mb-2">
+                      Cari No. Rekening
+                    </label>
+                    <div className="flex flex-col md:flex-row gap-2">
+                      <input
+                        type="text"
+                        placeholder="Masukkan No Rekening..."
+                        value={searchRekening}
+                        onChange={(e) => setSearchRekening(e.target.value)}
+                        className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#00875A]"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSearchRekening();
+                        }}
+                      />
+                      <button
+                        onClick={handleSearchRekening}
+                        disabled={isSearching}
+                        className="bg-slate-800 hover:bg-slate-900 text-white px-6 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400 whitespace-nowrap"
+                      >
+                        {isSearching ? "Mencari..." : "Cari"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

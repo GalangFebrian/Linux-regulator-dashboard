@@ -98,18 +98,18 @@ export async function getLgdProjectionExecutiveSummary(akad: string, periode: st
     let akadFilter = "";
     let akadFilterAlert = "";
     if (akad && akad !== "ALL") {
-      akadFilter = "and Jenis_Akad=@Akad";
+      akadFilter = "and jenisAkad=@Akad";
       akadFilterAlert = "and jenisAkad=@Akad";
       req.input("Akad", akad);
     }
 
     const querySummary = `
       select 
-      sum(start_default_balance) as Total_EAD_Default 
-      ,avg(LGD) * 100 as Projected_AVG_LGD
-      ,sum(original_currency-collateral_recovery) as Total_Projected_Loss
-      from LGD_Calculation
-      where Tanggal_Laporan=@PeriodeLaporan ${akadFilter}
+       sum(startDefaultBalance) as Total_EAD_Default 
+       ,sum(LGDFinalRate*persenProrate) * 100 as Projected_AVG_LGD
+       ,sum(evaluationDateBalance-pv_collateral_recovery) as Total_Projected_Loss
+      from LGD_Calculation_Detail
+      where tanggalLaporan=@PeriodeLaporan ${akadFilter}
     `;
 
     const qDataSummary = await req.query(querySummary);

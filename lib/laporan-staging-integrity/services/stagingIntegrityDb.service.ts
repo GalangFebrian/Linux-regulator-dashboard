@@ -58,27 +58,27 @@ export async function getLaporanStagingIntegrityFromDB(
       ;with TotalPortofolio as (
 select 
 COUNT(*) as TotalPortofolio
-from Kredit where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
+from Kredit where Kondisi='00' and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
 ,Total_Fasilitas_Stage1 as (
 select 
 COUNT(*) as Total_Fasilitas_Stage1
-from Kredit where Stage='1' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
+from Kredit where Kondisi='00' and Stage='1' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
 ,Total_Fasilitas_Stage2 as (
 select 
 COUNT(*) as Total_Fasilitas_Stage2
-from Kredit where Stage='2' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
+from Kredit where Kondisi='00' and Stage='2' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
 ,FasilitasStage1_DPD30 as (
 select 
 COUNT(*) as FasilitasStage1_DPD30
-from Kredit where Stage='1' and DPD > '30' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
+from Kredit where Kondisi='00' and Stage='1' and DPD > '30' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
 ,FasilitasStage1_Restrukturisasi as (
 select 
 COUNT(*) as FasilitasStage1_Restrukturisasi
-from Kredit where Stage='1' and isnull(Tanggal_Restrukturisasi,'1900-01-01')!='1900-01-01' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
+from Kredit where Kondisi='00' and Stage='1' and isnull(Tanggal_Restrukturisasi,'1900-01-01')!='1900-01-01' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
 ,FasilitasStage1_DPD60 as (
 select 
 COUNT(*) as FasilitasStage1_DPD60
-from Kredit where Stage='1' and DPD Between '60' and '90' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
+from Kredit where Kondisi='00' and Stage='1' and DPD Between '60' and '90' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
 
 select * from TotalPortofolio
 ,Total_Fasilitas_Stage1
@@ -162,7 +162,7 @@ export async function searchRekeningStagingIntegrity(noRekening: string, periode
       ,CASE WHEN DPD Between '60' and '90' THEN 'TRUE' ELSE 'FALSE' END AS Status_WatchlistInternal
       ,CASE WHEN Stage='1' THEN 'Negatif (Kinerja debitur baik)' ELSE 'Positif (Kinerja debitur buruk)' END AS Deteksi_SICR
       ,CASE WHEN Stage='1' THEN 'STAGE 1 (Performing)' ELSE 'STAGE 2 (Not Performing)' END AS Alokasi_PSAK_Stage
-      from Kredit where Nomor_rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+      from Kredit where Kondisi='00' and Nomor_rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
     `;
 
     const result = await pool.request()

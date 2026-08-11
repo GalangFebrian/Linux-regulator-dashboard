@@ -10,13 +10,14 @@ export const metadata = {
 export default async function LaporanStage2KombinasiPage({
   searchParams,
 }: {
-  searchParams: { periodeStart?: string; periodeEnd?: string; cetakDate?: string; noRekening?: string };
+  searchParams: Promise<{ periodeStart?: string; periodeEnd?: string; cetakDate?: string; noRekening?: string }>;
 }) {
+  const resolvedParams = await searchParams;
   const data = await getLaporanStage2KombinasiFromDB(
-    searchParams.periodeStart,
-    searchParams.periodeEnd,
-    searchParams.cetakDate,
-    searchParams.noRekening
+    resolvedParams.periodeStart,
+    resolvedParams.periodeEnd,
+    resolvedParams.cetakDate,
+    resolvedParams.noRekening
   );
 
   return (
