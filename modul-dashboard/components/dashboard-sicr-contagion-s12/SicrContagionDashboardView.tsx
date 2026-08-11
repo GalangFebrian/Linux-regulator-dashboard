@@ -83,11 +83,11 @@ export default function SicrContagionDashboardView({
   const formatRupiah = (val: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val);
 
   // Waterfall Chart Variables (in Miliar)
-  const wfContagion = kpi.totalContagion / 1e9; 
-  const wfS1Final = kpi.eadStage1 / 1e9; 
-  const wfS2Original = (kpi.eadStage2 - kpi.totalContagion) / 1e9; 
-  const wfS2Final = kpi.eadStage2 / 1e9; 
-  const wfS1Original = wfS1Final + wfContagion; 
+  const wfContagion = kpi.totalContagion / 1e9;
+  const wfS1Final = kpi.eadStage1 / 1e9;
+  const wfS2Original = (kpi.eadStage2 - kpi.totalContagion) / 1e9;
+  const wfS2Final = kpi.eadStage2 / 1e9;
+  const wfS1Original = wfS1Final + wfContagion;
   const maxY = Math.max(wfS1Original, wfS2Final) * 1.2; // Dynamic Max for Y-axis
 
   return (
@@ -103,7 +103,7 @@ export default function SicrContagionDashboardView({
         <div className="flex flex-wrap gap-8 text-sm px-4 py-3">
           <div className="flex items-center gap-4">
             <span className="text-white font-medium">Posisi Data:</span>
-            <input 
+            <input
               type="date"
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer w-40"
               value={periode}
@@ -112,7 +112,7 @@ export default function SicrContagionDashboardView({
           </div>
           <div className="flex items-center gap-4">
             <span className="text-white font-medium">Focus</span>
-            <select 
+            <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-80 cursor-pointer"
               value={focus}
               onChange={(e) => setFocus(e.target.value)}
@@ -121,13 +121,13 @@ export default function SicrContagionDashboardView({
             </select>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">Branches</span>
-            <select 
+            <span className="text-white font-medium">CABANG</span>
+            <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-64"
               value={branch}
               onChange={(e) => setBranch(e.target.value)}
             >
-              <option>KONSOLIDASI NASIONAL</option>
+              <option>ALL CABANG</option>
             </select>
           </div>
         </div>
@@ -180,21 +180,21 @@ export default function SicrContagionDashboardView({
       {/* ROW 2: VISUAL ANALYTICS */}
       <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 px-2">ROW 2: VISUAL ANALYTICS - STAGING DISTRIBUTION & CONTAGION EFFECT</h2>
       <div className="mb-6 px-2" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '16px' }}>
-        
+
         {/* CHART A: DONUT CHART */}
         <div className="rounded-lg relative p-4 flex flex-col shadow-sm" style={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}>
           <div className="absolute top-4 left-4 text-xl font-bold text-slate-400">A</div>
           <h3 className="text-center text-sm font-bold uppercase tracking-wider mb-6 text-slate-800">DISTRIBUSI EAD FINAL (DONUT CHART)</h3>
-          
+
           <div className="flex-1 flex items-center justify-center">
             {/* Custom CSS Donut Chart */}
-            <div className="relative w-48 h-48 rounded-full flex items-center justify-center overflow-hidden" 
-                 style={{ 
-                   background: kpi.totalPortfolio === 0 ? '#e2e8f0' : `conic-gradient(#65a30d 0% ${s1Ratio}%, #0284c7 ${s1Ratio}% ${s1Ratio + s2AsliRatio}%, #f59e0b ${s1Ratio + s2AsliRatio}% 100%)` 
-                 }}>
+            <div className="relative w-48 h-48 rounded-full flex items-center justify-center overflow-hidden"
+              style={{
+                background: kpi.totalPortfolio === 0 ? '#e2e8f0' : `conic-gradient(#65a30d 0% ${s1Ratio}%, #0284c7 ${s1Ratio}% ${s1Ratio + s2AsliRatio}%, #f59e0b ${s1Ratio + s2AsliRatio}% 100%)`
+              }}>
               {/* Hole perfectly centered and matches parent background (white) */}
               <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '58%', height: '58%', borderRadius: '50%', backgroundColor: '#ffffff', zIndex: 10 }}></div>
-              
+
               {/* Labels on Donut */}
               {s1Ratio > 0 && <span style={{ position: 'absolute', ...getCoordinatesForPercent(s1Mid, 38), color: 'white', fontWeight: 'bold', fontSize: '14px', zIndex: 20, textShadow: '1px 1px 2px rgba(0,0,0,0.8)' }}>{s1Ratio.toFixed(0)}%</span>}
               {s2AsliRatio > 0 && <span style={{ position: 'absolute', ...getCoordinatesForPercent(s2AsliMid, 45), color: 'white', fontWeight: 'bold', fontSize: '14px', zIndex: 20, textShadow: '1px 1px 2px rgba(0,0,0,0.8)' }}>{s2AsliRatio.toFixed(0)}%</span>}
@@ -235,7 +235,7 @@ export default function SicrContagionDashboardView({
         <div className="rounded-lg relative p-4 flex flex-col shadow-sm" style={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}>
           <div className="absolute top-4 left-4 text-xl font-bold text-slate-400">B</div>
           <h3 className="text-center text-sm font-bold uppercase tracking-wider mb-6 text-slate-800">S1 KE S2 MIGRATION WATERFALL (BAR)</h3>
-          
+
           <div className="flex-1 flex flex-row pt-8" style={{ minHeight: '300px' }}>
             {maxY > 0 ? (
               <>
@@ -248,17 +248,17 @@ export default function SicrContagionDashboardView({
                   <span className="mb-2 font-semibold">Rp</span>
                   <div className="absolute top-1/2 -left-6 -translate-y-1/2 -rotate-90 whitespace-nowrap text-xs text-slate-500 font-bold tracking-widest">{maxY >= 1000 ? "Rp Triliun" : "Rp Miliar"}</div>
                 </div>
-                
+
                 {/* Bars Area */}
                 <div className="flex-1 flex flex-col pl-2 relative">
                   <div style={{ flex: 1, position: 'relative', borderBottom: '1px solid #94a3b8', display: 'flex' }}>
-                    
+
                     {/* Dashed lines connecting the steps */}
                     <div style={{ position: 'absolute', borderTop: '1px dashed #64748b', zIndex: 0, top: `${100 - (wfS1Original / maxY * 100)}%`, left: '8.33%', width: '16.66%' }}></div>
                     <div style={{ position: 'absolute', borderTop: '1px dashed #64748b', zIndex: 0, top: `${100 - (wfS1Final / maxY * 100)}%`, left: '25%', width: '16.66%' }}></div>
                     <div style={{ position: 'absolute', borderTop: '1px dashed #64748b', zIndex: 0, top: `${100 - (wfS2Original / maxY * 100)}%`, left: '58.33%', width: '16.66%' }}></div>
                     <div style={{ position: 'absolute', borderTop: '1px dashed #64748b', zIndex: 0, top: `${100 - (wfS2Final / maxY * 100)}%`, left: '75%', width: '16.66%' }}></div>
-                    
+
                     {/* S1 Original */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
                       <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#65a30d', height: `${(wfS1Original / maxY) * 100}%`, zIndex: 10 }}></div>
@@ -268,7 +268,7 @@ export default function SicrContagionDashboardView({
                     {/* (-) Contagion */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
                       <div style={{ position: 'absolute', bottom: `${(wfS1Final / maxY) * 100}%`, width: '80%', backgroundColor: '#f59e0b', height: '12%', zIndex: 10 }}></div>
-                      <span style={{ position: 'absolute', top: `${100 - (wfS1Final / maxY * 100)}%`, marginTop: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(-) Terseret<br/>Contagion<br/>({formatDynamicLabel(wfContagion)})</span>
+                      <span style={{ position: 'absolute', top: `${100 - (wfS1Final / maxY * 100)}%`, marginTop: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(-) Terseret<br />Contagion<br />({formatDynamicLabel(wfContagion)})</span>
                     </div>
 
                     {/* S1 Final */}
@@ -286,7 +286,7 @@ export default function SicrContagionDashboardView({
                     {/* (+) Contagion */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
                       <div style={{ position: 'absolute', bottom: `${(wfS2Original / maxY) * 100}%`, width: '80%', backgroundColor: '#f59e0b', height: '12%', zIndex: 10 }}></div>
-                      <span style={{ position: 'absolute', bottom: `calc(${(wfS2Original / maxY) * 100}% + 12%)`, marginBottom: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(+) Tambahan<br/>Contagion<br/>({formatDynamicLabel(wfContagion)})</span>
+                      <span style={{ position: 'absolute', bottom: `calc(${(wfS2Original / maxY) * 100}% + 12%)`, marginBottom: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(+) Tambahan<br />Contagion<br />({formatDynamicLabel(wfContagion)})</span>
                     </div>
 
                     {/* S2 Final */}
@@ -299,12 +299,12 @@ export default function SicrContagionDashboardView({
 
                   {/* X-Axis Labels directly under bars */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', marginTop: '8px' }}>
-                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S1 Asli<br/>({formatDynamicLabel(wfS1Original)})</div>
-                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">(-) Terseret<br/>Contagion</div>
-                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S1 Final<br/>({formatDynamicLabel(wfS1Final)})</div>
-                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S2 Asli<br/>({formatDynamicLabel(wfS2Original)})</div>
-                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">(+) Tambahan<br/>Contagion</div>
-                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S2 Final<br/>({formatDynamicLabel(wfS2Final)})</div>
+                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S1 Asli<br />({formatDynamicLabel(wfS1Original)})</div>
+                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">(-) Terseret<br />Contagion</div>
+                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S1 Final<br />({formatDynamicLabel(wfS1Final)})</div>
+                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S2 Asli<br />({formatDynamicLabel(wfS2Original)})</div>
+                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">(+) Tambahan<br />Contagion</div>
+                    <div className="text-center text-xs font-medium text-slate-600 leading-tight">S2 Final<br />({formatDynamicLabel(wfS2Final)})</div>
                   </div>
                 </div>
               </>

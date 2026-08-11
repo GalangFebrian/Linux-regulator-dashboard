@@ -47,63 +47,21 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
   let kpiData = defaultFallback.kpi;
   let s3LeakCount = 0;
 
-  // Compute prev month safely using SQL CONVERT to ensure it's a string
-  const dateRes = await pool.request().input('p', periode).query('SELECT CONVERT(varchar, DATEADD(month, -1, @p), 23) as prev');
-  const periodeBulanLalu = dateRes.recordset[0].prev;
 
   try {
     const req = pool.request();
     req.input("PeriodeData", periode);
-    req.input("PeriodeBulanLalu", periodeBulanLalu);
 
     const query = `
-      ;WITH KreditBulanSekarang AS (
-          SELECT *
-          FROM Kredit ,
-          Ref_CurrentDate x
-          WHERE kondisi='00' and Tanggal_Laporan = @PeriodeData
-      ),
-      KreditBulanLalu AS (
-          SELECT * 
-          FROM iPSAK71_DMM..Kredit ,
-          Ref_CurrentDate x
-          WHERE kondisi='00' and Tanggal_Laporan = @PeriodeBulanLalu 
-      ), Migrasi as 
-      (SELECT 
-          A.CIF, 
-          A.Nomor_rekening, 
-          B.Stage AS Stage_BulanLalu, 
-          A.Stage AS Stage_BulanSekarang
-      FROM KreditBulanSekarang A
-      INNER JOIN KreditBulanLalu B ON A.Nomor_rekening = B.Nomor_rekening
-      WHERE B.Stage = 1 AND A.Stage = 2)
-      ,Hasil_AKhir as (
-      select
-      a.Nomor_rekening
-      ,CASE WHEN c.Nomor_rekening is not null THEN Baki_Debet ELSE 0 END AS EAD_S2_ASLI
-      ,CASE WHEN c.Nomor_rekening is null THEN Baki_Debet ELSE 0 END AS EAD_S1_TERTULAR
-      ,Baki_Debet as EAD_S2_FINAL
-      from Kredit a
-      inner join (select distinct CIF from Migrasi)b on a.CIF	= b.CIF
-      left join Migrasi c on a.Nomor_rekening = c.Nomor_rekening
-      where kondisi='00' and Tanggal_Laporan=@PeriodeData)
-      , MIGRATION as (
-      SELECT
-      	SUM(CASE WHEN b.Nomor_rekening IS NULL and Stage='1' THEN Baki_Debet END) AS Stage1_Final,
-          SUM(CASE WHEN Stage='2' THEN ISNULL(EAD_S2_ASLI,Baki_Debet) END) AS Stage2_Asli,
-          SUM(EAD_S1_TERTULAR) AS Stage2_HasilContagion
-      FROM Kredit a
-      LEFT JOIN Hasil_AKhir b on a.Nomor_rekening = b.Nomor_rekening
-      where kondisi='00' and Tanggal_Laporan=@PeriodeData)
-      
       select 
-      Stage1_Final + Stage2_HasilContagion as Stage1_Asli
-      ,Stage2_HasilContagion as Contagion
-      ,Stage1_Final
-      ,Stage2_Asli
-      ,Stage2_HasilContagion
-      ,Stage2_Asli + Stage2_HasilContagion as Stage2_Final
-      from MIGRATION
+      distinct
+      Stage1_Asli,
+      Contagion,
+      Stage1_Final,
+      Stage2_Asli,
+      Stage2_HasilContagion,
+      Stage2_Final
+      from DashBoard_EAD_KPI_SICR_Contagion_StagingReport where Tanggal_Laporan=@PeriodeData
     `;
 
     const qData = await req.query(query);
@@ -118,23 +76,13 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
       let fetchedMigrationRate = 0;
       try {
         const migQuery = `
-          ;WITH KreditBulanSekarang AS (
-              SELECT COUNT(*) as KreditBulanSekarang
-              FROM Kredit ,
-              Ref_CurrentDate x
-              WHERE Kondisi='00' and Stage='2' and Tanggal_Laporan = @PeriodeData
-          ),
-          KreditBulanLalu AS (
-              SELECT COUNT(*) as KreditBulanLalu 
-              FROM iPSAK71_DMM..Kredit ,
-              Ref_CurrentDate x
-              WHERE Kondisi='00' and Stage='2' and Tanggal_Laporan = @PeriodeBulanLalu
-          )
-          select (convert(float,(KreditBulanSekarang-KreditBulanLalu)) / NULLIF(KreditBulanLalu, 0)) * 100 as MigrationRate from KreditBulanSekarang,KreditBulanLalu
+          select
+          distinct
+          MigrationRate
+          from DashBoard_EAD_KPI_SICR_Contagion_StagingReport where Tanggal_Laporan=@PeriodeData
         `;
         const migData = await pool.request()
           .input("PeriodeData", periode)
-          .input("PeriodeBulanLalu", periodeBulanLalu)
           .query(migQuery);
         if (migData.recordset && migData.recordset.length > 0) {
           fetchedMigrationRate = parseFloat(migData.recordset[0].MigrationRate) || 0;
@@ -168,60 +116,19 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
   const auditSignature = crypto.createHash('sha3-256').update(auditPayload).digest('hex').toUpperCase();
 
   const tableQuery = `
-      ;WITH KreditBulanSekarang AS (
-          SELECT *
-          FROM Kredit ,
-          Ref_CurrentDate x
-          WHERE kondisi='00' and Tanggal_Laporan = @PeriodeData
-      ),
-      KreditBulanLalu AS (
-          SELECT * 
-          FROM iPSAK71_DMM..Kredit ,
-          Ref_CurrentDate x
-          WHERE kondisi='00' and Tanggal_Laporan = @PeriodeBulanLalu 
-      ), Migrasi as 
-      (SELECT 
-          A.CIF, 
-          A.Nomor_rekening, 
-          B.Stage AS Stage_BulanLalu, 
-          A.Stage AS Stage_BulanSekarang
-      FROM KreditBulanSekarang A
-      INNER JOIN KreditBulanLalu B ON A.Nomor_rekening = B.Nomor_rekening
-      WHERE B.Stage = 1 AND A.Stage = 2)
-      ,Hasil_AKhir as (
       select
-      a.CIF
-      ,a.Nama_Debitur
-      ,CASE WHEN c.Nomor_rekening is not null THEN Baki_Debet ELSE 0 END AS EAD_S2_ASLI
-      ,CASE WHEN c.Nomor_rekening is null THEN Baki_Debet ELSE 0 END AS EAD_S1_TERTULAR
-      ,Baki_Debet as EAD_S2_FINAL
-      ,CASE WHEN c.Nomor_rekening is not null THEN (Case WHEN a.Keterangan_SICR is not null and a.DPD is not null THEN CONCAT(a.Keterangan_SICR,', Tunggakan ',a.DPD,' Hari')
-          WHEN a.Keterangan_SICR is not null and a.DPD is null THEN a.Keterangan_SICR
-          WHEN a.Keterangan_SICR is null and a.DPD is not null THEN CONCAT('Tunggakan ',a.DPD,' Hari')
-          END) END AS ALASAN_TRIGER_SICR
-      from Kredit a
-      inner join (select distinct CIF from Migrasi)b on a.CIF	= b.CIF
-      left join Migrasi c on a.Nomor_rekening = c.Nomor_rekening
-      where kondisi='00')
-      SELECT 
-          CIF,
-          Nama_Debitur,
-          SUM(EAD_S2_ASLI) AS EAD_S2_ASLI,
-          SUM(EAD_S1_TERTULAR) AS EAD_S1_TERTULAR,
-          SUM(EAD_S2_FINAL) AS EAD_S2_FINAL,
-          STRING_AGG(ALASAN_TRIGER_SICR, ', ') AS ALASAN_TRIGER_SICR
-      FROM 
-          Hasil_AKhir
-      GROUP BY 
-          CIF, 
-          Nama_Debitur
-      ORDER BY CIF
+      CIF,
+      Nama_Debitur,
+      EAD_S2_ASLI,
+      EAD_S1_TERTULAR,
+      EAD_S2_FINAL,
+      ALASAN_TRIGER_SICR
+      from DashBoard_EAD_KPI_SICR_Contagion_StagingReport where Tanggal_Laporan=@PeriodeData
     `;
 
   // Setup input for table query
   const tableReq = pool.request();
   tableReq.input("PeriodeData", periode);
-  tableReq.input("PeriodeBulanLalu", periodeBulanLalu);
 
   let fetchedTableData: any[] = [];
   try {
@@ -240,18 +147,18 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
     console.error("Failed to fetch SICR Table Data with user query:", tblErr);
   }
 
-    let namaBank = "PT MADANI INTELSYSDATA"; // Fallback
-    try {
-      const qBank = await pool.request().query(`select KETERANGAN from Ref_NamaBank`);
-      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-        namaBank = qBank.recordset[0].KETERANGAN;
-      }
-    } catch (e) {}
+  let namaBank = "PT MADANI INTELSYSDATA"; // Fallback
+  try {
+    const qBank = await pool.request().query(`select KETERANGAN from Ref_NamaBank`);
+    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
+      namaBank = qBank.recordset[0].KETERANGAN;
+    }
+  } catch (e) { }
 
-    return {
-      kpi: kpiData,
-      tableData: fetchedTableData,
-      auditSignature,
-      namaBank
-    };
+  return {
+    kpi: kpiData,
+    tableData: fetchedTableData,
+    auditSignature,
+    namaBank
+  };
 }

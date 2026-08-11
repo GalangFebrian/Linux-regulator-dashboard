@@ -115,7 +115,7 @@ export default function LgdProjectionDashboardView({
         <div className="flex flex-wrap gap-8 text-sm px-4 py-3">
           <div className="flex items-center gap-4">
             <span className="text-white font-medium">Posisi Data:</span>
-            <input 
+            <input
               type="date"
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer w-40"
               value={selectedDate}
@@ -124,7 +124,7 @@ export default function LgdProjectionDashboardView({
           </div>
           <div className="flex items-center gap-4">
             <span className="text-white font-medium">Akad:</span>
-            <select 
+            <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-48 cursor-pointer"
               value={selectedAkad}
               onChange={(e) => handleFilterChange(e.target.value, selectedDate)}
@@ -136,10 +136,10 @@ export default function LgdProjectionDashboardView({
           </div>
           <div className="flex items-center gap-4">
             <span className="text-white font-medium">Cabang:</span>
-            <select 
+            <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-56 cursor-pointer"
             >
-              <option value="KONSOLIDASI NASIONAL">KONSOLIDASI NASIONAL</option>
+              <option value="KONSOLIDASI NASIONAL">ALL CABANG</option>
             </select>
           </div>
         </div>
@@ -172,9 +172,9 @@ export default function LgdProjectionDashboardView({
           </div>
           <div>
             <div className="text-xs text-emerald-700/80 font-bold mb-1">
-              PROJECTED AVG LGD
+              PROJECTED LGD
             </div>
-            <div className="text-2xl font-bold text-emerald-700">{(initialExecutiveSummaryData?.projectedAvgLgd || 0).toFixed(1)}%</div>
+            <div className="text-2xl font-bold text-emerald-700">{(initialExecutiveSummaryData?.projectedAvgLgd || 0).toFixed(2)}%</div>
             <div className="text-[10px] text-emerald-700/70 mt-1">(Weighted by EAD)</div>
           </div>
         </div>
@@ -220,7 +220,7 @@ export default function LgdProjectionDashboardView({
             CHART A: DISTRIBUSI EAD BERDASARKAN METODE LGD (DONUT)
           </div>
           <div className="text-xs text-slate-500 mb-4">
-            (Alokasi portofolio terhadap 7 pendekatan PSAK 413)
+            (Alokasi portofolio terhadap pendekatan PSAK 413)
           </div>
           <div className="grid grid-cols-2 gap-4">
             {/* Donut 1: METODE LGD */}
@@ -233,30 +233,36 @@ export default function LgdProjectionDashboardView({
                     </div>
                   ) : (
                     <PieChart width={160} height={160}>
-                        <Pie
-                          data={[...initialDonutData.metodeLgd]}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={50}
-                          outerRadius={75}
-                          stroke="none"
-                          paddingAngle={2}
-                          dataKey="value"
-                          isAnimationActive={false}
-                        >
-                          {initialDonutData.metodeLgd.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
-                          itemStyle={{ color: '#1e293b' }}
-                        />
-                      </PieChart>
+                      <Pie
+                        data={[...initialDonutData.metodeLgd]}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={75}
+                        stroke="none"
+                        paddingAngle={2}
+                        dataKey="value"
+                        isAnimationActive={false}
+                      >
+                        {initialDonutData.metodeLgd.map((entry, index) => (
+                          <Cell 
+                            key={`cell-${index}`} 
+                            fill={entry.fill} 
+                            onClick={() => fetch(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=FINAL`).catch(console.error)}
+                            style={{ cursor: 'pointer' }}
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
+                        itemStyle={{ color: '#1e293b' }}
+                        wrapperStyle={{ zIndex: 50 }}
+                      />
+                    </PieChart>
                   )}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <span className="text-[10px] font-bold text-slate-700 text-center leading-tight">
-                      METODE<br/>LGD
+                      METODE<br />LGD
                     </span>
                   </div>
                   <div className="absolute inset-0 rounded-full shadow-[inset_0_0_15px_rgba(0,0,0,0.1)] pointer-events-none"></div>
@@ -286,30 +292,42 @@ export default function LgdProjectionDashboardView({
                     </div>
                   ) : (
                     <PieChart width={160} height={160}>
-                        <Pie
-                          data={[...initialDonutData.komponenPengurang]}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={50}
-                          outerRadius={75}
-                          stroke="none"
-                          paddingAngle={2}
-                          dataKey="value"
-                          isAnimationActive={false}
-                        >
-                          {initialDonutData.komponenPengurang.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
-                          itemStyle={{ color: '#1e293b' }}
-                        />
-                      </PieChart>
+                      <Pie
+                        data={[...initialDonutData.komponenPengurang]}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={75}
+                        stroke="none"
+                        paddingAngle={2}
+                        dataKey="value"
+                        isAnimationActive={false}
+                      >
+                        {initialDonutData.komponenPengurang.map((entry, index) => (
+                          <Cell 
+                            key={`cell-${index}`} 
+                            fill={entry.fill} 
+                            onClick={() => {
+                              if (entry.name === "CASH RECOVERY") {
+                                fetch(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=CASH+RECOVERY`).catch(console.error);
+                              } else if (entry.name === "COLLATERAL RECOVERY") {
+                                fetch(`http://192.168.100.27:3000/report/laporan-lgdagunan?tanggalmulai=${selectedDate}&tanggalselesai=${selectedDate}&flags=COLLATERAL+RECOVERY`).catch(console.error);
+                              }
+                            }}
+                            style={{ cursor: entry.name === "CASH RECOVERY" || entry.name === "COLLATERAL RECOVERY" ? 'pointer' : 'default' }}
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1' }}
+                        itemStyle={{ color: '#1e293b' }}
+                        wrapperStyle={{ zIndex: 50 }}
+                      />
+                    </PieChart>
                   )}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <span className="text-[9px] font-bold text-slate-700 text-center leading-tight px-1">
-                      KOMPONEN<br/>PENGURANG<br/>KERUGIAN
+                      KOMPONEN<br />PENGURANG<br />KERUGIAN
                     </span>
                   </div>
                   <div className="absolute inset-0 rounded-full shadow-[inset_0_0_15px_rgba(0,0,0,0.1)] pointer-events-none"></div>
@@ -350,7 +368,7 @@ export default function LgdProjectionDashboardView({
               <div className="absolute top-0 bottom-0 left-[75%] w-px bg-slate-200"></div>
               <div className="absolute top-0 bottom-0 right-0 w-px bg-slate-200"></div>
 
-              <div className="flex flex-col justify-between h-56 pt-2 pb-2">
+              <div className="flex flex-col justify-between h-40 pt-2 pb-2">
                 {/* Bar 3 (Top) - Cash Recovery */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">3</div>
@@ -413,13 +431,6 @@ export default function LgdProjectionDashboardView({
                     )}
                   </div>
                 </div>
-
-                {/* Direct Cost bar removed */}
-
-                {/* Zero Line */}
-                <div className="relative h-6 flex items-center z-10">
-                  <div className="absolute -left-6 text-sm text-slate-600 font-bold">0</div>
-                </div>
               </div>
 
               {/* X Axis Labels Removed as requested */}
@@ -431,7 +442,7 @@ export default function LgdProjectionDashboardView({
             </div>
 
             {/* Labels Area */}
-            <div className="flex-1 flex flex-col justify-between h-56 pt-2 pb-2">
+            <div className="flex-1 flex flex-col justify-between h-40 pt-2 pb-2">
               <div className="flex items-center h-7 text-sm font-medium text-slate-700 truncate">
                 Cash Recovery (Proyeksi Cicilan)
               </div>
@@ -442,8 +453,22 @@ export default function LgdProjectionDashboardView({
                 Service Provider (Klaim Asuransi)
               </div>
               {/* Direct Cost label removed */}
-              {/* Spacer for 0 line */}
-              <div className="h-6"></div>
+            </div>
+          </div>
+
+          {/* Legend */}
+          <div className="flex items-center justify-center gap-6 mt-2 pt-4 border-t border-slate-200">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-sm border border-[#0284c7]" style={{ backgroundColor: 'rgba(14, 165, 233, 0.15)' }}></div>
+              <span className="text-xs font-semibold text-slate-700">Total EAD</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-sm border border-[#ca8a04]" style={{ backgroundColor: 'rgba(234, 179, 8, 0.15)' }}></div>
+              <span className="text-xs font-semibold text-slate-700">Recovery</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-sm border border-[#e11d48]" style={{ backgroundColor: 'rgba(244, 63, 94, 0.15)' }}></div>
+              <span className="text-xs font-semibold text-slate-700">Loss</span>
             </div>
           </div>
         </div>
@@ -487,19 +512,19 @@ export default function LgdProjectionDashboardView({
                   key={idx}
                   className="hover:bg-slate-50 transition-colors text-slate-700"
                 >
-                  <td className="px-4 py-3 font-mono text-slate-500">{row.cif}</td>
-                  <td className="px-4 py-3 font-mono">{row.nomorRekening}</td>
-                  <td className="px-4 py-3">{row.segmen}</td>
-                  <td className="px-4 py-3 text-right font-mono">{row.exposureAtDefault}</td>
-                  <td className="px-4 py-3 text-right font-mono">{row.currentExposure}</td>
-                  <td className="px-4 py-3 text-right font-mono">{row.cashRecovery}</td>
-                  <td className="px-4 py-3 text-right font-mono">{row.collateralRecovery}</td>
-                  <td className="px-4 py-3 text-right font-mono text-emerald-600">{row.lgdCashRecovery}</td>
-                  <td className="px-4 py-3 text-right font-mono text-emerald-600">{row.lgdCollateralRecovery}</td>
-                  <td className="px-4 py-3 text-right font-mono text-blue-600">{row.lgdBeforeUnsecuredFloor}</td>
-                  <td className="px-4 py-3 text-right font-mono text-rose-600 font-bold">{row.lgdFinal}</td>
-                  <td className="px-4 py-3 text-center">
-                    <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">{row.status}</span>
+                  <td className="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">{row.cif}</td>
+                  <td className="px-4 py-3 font-mono whitespace-nowrap">{row.nomorRekening}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{row.segmen}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.exposureAtDefault}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.currentExposure}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.cashRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.collateralRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.lgdCashRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.lgdCollateralRecovery}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.lgdBeforeUnsecuredFloor}</td>
+                  <td className="px-4 py-3 text-right font-mono whitespace-nowrap">{row.lgdFinal}</td>
+                  <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <span className="px-2 py-1 text-xs font-semibold">{row.status}</span>
                   </td>
                 </tr>
               ))}

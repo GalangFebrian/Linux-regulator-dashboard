@@ -105,9 +105,9 @@ export async function getLgdProjectionExecutiveSummary(akad: string, periode: st
 
     const querySummary = `
       select 
-       sum(start_default_balance) as Total_EAD_Default 
-      ,(sum(start_default_balance-(cash_payment_recovery+collateral_recovery)) / nullif(sum(start_default_balance), 0)) * 100 as Projected_AVG_LGD
-      ,sum(start_default_balance-(cash_payment_recovery+collateral_recovery)) as Total_Projected_Loss
+      sum(start_default_balance) as Total_EAD_Default 
+      ,avg(LGD) * 100 as Projected_AVG_LGD
+      ,sum(original_currency-collateral_recovery) as Total_Projected_Loss
       from LGD_Calculation
       where Tanggal_Laporan=@PeriodeLaporan ${akadFilter}
     `;
