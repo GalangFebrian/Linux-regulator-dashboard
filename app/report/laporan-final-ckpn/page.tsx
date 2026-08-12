@@ -2,6 +2,8 @@ import React from "react";
 import FinalCkpnView from "@/lib/laporan-final-ckpn/components/FinalCkpnView";
 import { getLaporanFinalCkpnFromDB } from "@/lib/laporan-final-ckpn/services/finalCkpnDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Final CKPN | Regulator Dashboard",
   description: "Laporan Perhitungan Final Cadangan Kerugian Penurunan Nilai (CKPN)",

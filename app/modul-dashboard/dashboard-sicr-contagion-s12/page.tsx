@@ -2,6 +2,8 @@ import React from 'react';
 import SicrContagionDashboardView from '@/lib/dashboard-sicr-contagion-s12/components/SicrContagionDashboardView';
 import { getSicrContagionData } from '@/lib/dashboard-sicr-contagion-s12/services/sicrContagionDb.service';
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: 'SICR Contagion & Staging Report',
   description: 'Laporan Dampak Penularan Risiko SICR',

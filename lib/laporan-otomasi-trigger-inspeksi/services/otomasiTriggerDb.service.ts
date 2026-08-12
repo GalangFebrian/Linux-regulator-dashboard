@@ -41,9 +41,10 @@ export async function getLaporanOtomasiTriggerFromDB(
     ,COunt(b.no_rekening) as Jumlah_TiketBaru
     ,b.inspection_status as Status_Penugasan
     , sla_deadline as target_SLA
-    from LGD_Collateral_Recovery A
+    from Kredit A
     left join tr_lgd_asset_inspection_trigger B on a.Nomor_Rekening = b.no_rekening
     ,Ref_CurrentDate    
+    where a.DPD > 90
     group by Tanggal_Laporan, a.Jenis_Akad,inspection_status,sla_deadline
     
     )
@@ -57,7 +58,7 @@ export async function getLaporanOtomasiTriggerFromDB(
     ,target_SLA
     ,Tanggal_PosisiData
     from detail A
-    left join (select count(Nomor_Rekening) as total_rekeningNPF from LGD_Collateral_Recovery where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd) rek on 1=1
+    left join (select count(Nomor_Rekening) as total_rekeningNPF from Kredit where DPD > 90 and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd) rek on 1=1
     left join (select SUM(Jumlah_TiketBaru) as Total_Tiket from detail) tk on 1=1
     left join Ref_JenisAkad akad on a.Jenis_Akad = akad.SANDI
     ,Ref_CurrentDate
@@ -101,8 +102,12 @@ export async function getLaporanOtomasiTriggerFromDB(
       const tglPosisi = formatDateId(firstRow.Tanggal_PosisiData);
       if (tglPosisi) meta.tanggalPosisiData = tglPosisi;
 
-      const batasAwalStr = formatDateId(firstRow.Batas_Awal);
-      const batasAkhirStr = formatDateId(firstRow.Batas_Akhir);
+      const endDateObj = new Date(end);
+      const startSla = new Date(endDateObj.getFullYear(), endDateObj.getMonth() + 1, 1);
+      const endSla = new Date(endDateObj.getFullYear(), endDateObj.getMonth() + 2, 0);
+
+      const batasAwalStr = formatDateId(startSla);
+      const batasAkhirStr = formatDateId(endSla);
       if (batasAwalStr && batasAkhirStr) {
         meta.batasWaktuSla = `${batasAwalStr} s.d ${batasAkhirStr}`;
       }

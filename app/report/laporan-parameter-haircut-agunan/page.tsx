@@ -1,6 +1,8 @@
 import { getLaporanHaircutAgunanFromDB } from "@/lib/laporan-parameter-haircut-agunan/services/haircutAgunanDb.service";
 import HaircutAgunanView from "@/lib/laporan-parameter-haircut-agunan/components/HaircutAgunanView";
 
+export const dynamic = "force-dynamic";
+
 export default async function LaporanParameterHaircutAgunanPage({
   searchParams,
 }: {

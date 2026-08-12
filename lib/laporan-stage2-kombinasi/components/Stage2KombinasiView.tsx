@@ -17,17 +17,25 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
   const [searchRekening, setSearchRekening] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [sampelAuditData, setSampelAuditData] = useState(sampelAudit);
 
-  const handleSearchRekening = () => {
+  const handleSearchRekening = async () => {
+    if (!searchRekening) return;
     setIsSearching(true);
-    const url = new URL(window.location.href);
-    if (searchRekening) {
-      url.searchParams.set("noRekening", searchRekening);
-    } else {
-      url.searchParams.delete("noRekening");
+    try {
+      const response = await fetch(`/api/report/laporan-stage2-kombinasi/search?noRekening=${searchRekening}&periodeStart=${periodeStart}&periodeEnd=${periodeEnd}`);
+      if (response.ok) {
+        const data = await response.json();
+        setSampelAuditData(data);
+      } else {
+        alert("Data tidak ditemukan");
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+      alert("Terjadi kesalahan saat mencari data.");
+    } finally {
+      setIsSearching(false);
     }
-    router.push(url.pathname + url.search);
-    setIsSearching(false);
   };
 
   const handleExportExcel = async () => {
@@ -54,7 +62,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
           filename = matches[1].replace(/['"]/g, "");
         }
       }
-      
+
       a.download = filename;
       document.body.appendChild(a);
       a.click();
@@ -85,14 +93,14 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-                <button 
-                  onClick={handleExportExcel}
-                  disabled={isExporting}
-                  className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  {isExporting ? "Mengunduh..." : "Download Excel"}
-                </button>
+            <button
+              onClick={handleExportExcel}
+              disabled={isExporting}
+              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              {isExporting ? "Mengunduh..." : "Download Excel"}
+            </button>
           </div>
         </div>
 
@@ -104,7 +112,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 lg:gap-6">
-              
+
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
                 <div className="flex items-center gap-2">
@@ -153,11 +161,11 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
             <div className="flex items-center gap-3 shrink-0 ml-auto">
               <button
                 onClick={() => {
-                  const url = new URL(window.location.href);
-                  if (periodeStart) url.searchParams.set("periodeStart", periodeStart);
-                  if (periodeEnd) url.searchParams.set("periodeEnd", periodeEnd);
-                  if (cetakDate) url.searchParams.set("cetakDate", cetakDate);
-                  router.push(url.pathname + url.search);
+                  const params = new URLSearchParams(window.location.search);
+                  if (periodeStart) params.set("periodeStart", periodeStart);
+                  if (periodeEnd) params.set("periodeEnd", periodeEnd);
+                  if (cetakDate) params.set("cetakDate", cetakDate);
+                  window.location.assign(`?${params.toString()}`);
                 }}
                 className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center gap-2"
               >
@@ -291,19 +299,19 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                   <div className="space-y-2 text-slate-600 bg-slate-50 p-3 rounded border border-slate-200">
                     <div className="flex flex-col">
                       <span className="text-xs text-slate-500">No. Rekening</span>
-                      <span className="font-bold text-slate-800">{sampelAudit?.sampel1.noRekening}</span>
+                      <span className="font-bold text-slate-800">{sampelAuditData?.sampel1.noRekening}</span>
                     </div>
                     <div className="flex flex-col pt-1 border-t border-slate-200">
                       <span className="text-xs text-slate-500">Hari Tunggakan (DPD)</span>
-                      <span className="font-bold text-amber-700">{sampelAudit?.sampel1.hariTunggakan}</span>
+                      <span className="font-bold text-amber-700">{sampelAuditData?.sampel1.hariTunggakan}</span>
                     </div>
                     <div className="flex flex-col pt-1 border-t border-slate-200">
                       <span className="text-xs text-slate-500">Keputusan Sub-Stage</span>
-                      <span className="font-bold text-slate-800">{sampelAudit?.sampel1.keputusanSubStage}</span>
+                      <span className="font-bold text-slate-800">{sampelAuditData?.sampel1.keputusanSubStage}</span>
                     </div>
                     <div className="flex flex-col pt-1 border-t border-slate-200">
                       <span className="text-xs text-slate-500">Assigned PD Rate</span>
-                      <span className="font-bold text-blue-700">{sampelAudit?.sampel1.assignedPdRate}</span>
+                      <span className="font-bold text-blue-700">{sampelAuditData?.sampel1.assignedPdRate}</span>
                     </div>
                   </div>
                 </div>
@@ -314,19 +322,19 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                   <div className="space-y-2 text-slate-600 bg-red-50 p-3 rounded border border-red-200">
                     <div className="flex flex-col">
                       <span className="text-xs text-red-500">No. Rekening</span>
-                      <span className="font-bold text-slate-800">{sampelAudit?.sampel2.noRekening}</span>
+                      <span className="font-bold text-slate-800">{sampelAuditData?.sampel2.noRekening}</span>
                     </div>
                     <div className="flex flex-col pt-1 border-t border-red-200">
                       <span className="text-xs text-red-500">Hari Tunggakan (DPD)</span>
-                      <span className="font-bold text-red-700">{sampelAudit?.sampel2.hariTunggakan}</span>
+                      <span className="font-bold text-red-700">{sampelAuditData?.sampel2.hariTunggakan}</span>
                     </div>
                     <div className="flex flex-col pt-1 border-t border-red-200">
                       <span className="text-xs text-red-500">Keputusan Sub-Stage</span>
-                      <span className="font-bold text-red-800">{sampelAudit?.sampel2.keputusanSubStage}</span>
+                      <span className="font-bold text-red-800">{sampelAuditData?.sampel2.keputusanSubStage}</span>
                     </div>
                     <div className="flex flex-col pt-1 border-t border-red-200">
                       <span className="text-xs text-red-500">Assigned PD Rate</span>
-                      <span className="font-bold text-red-700">{sampelAudit?.sampel2.assignedPdRate}</span>
+                      <span className="font-bold text-red-700">{sampelAuditData?.sampel2.assignedPdRate}</span>
                     </div>
                   </div>
                 </div>

@@ -24,6 +24,7 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
   const [cetakDate, setCetakDate] = React.useState(meta.tanggalCetak || "");
   const [searchRekening, setSearchRekening] = React.useState("");
   const [isSearching, setIsSearching] = React.useState(false);
+  const [sampelAuditData, setSampelAuditData] = React.useState(sampelAudit);
   const router = useRouter();
 
   React.useEffect(() => {
@@ -32,16 +33,23 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
     if (meta.tanggalCetak) setCetakDate(meta.tanggalCetak);
   }, [meta.tanggalProses, meta.tanggalProsesEnd, meta.tanggalCetak]);
 
-  const handleSearchRekening = () => {
+  const handleSearchRekening = async () => {
+    if (!searchRekening) return;
     setIsSearching(true);
-    const url = new URL(window.location.href);
-    if (searchRekening) {
-      url.searchParams.set("noRekening", searchRekening);
-    } else {
-      url.searchParams.delete("noRekening");
+    try {
+      const response = await fetch(`/api/report/laporan-uji-zero-riba/search?noRekening=${searchRekening}&periodeStart=${periodeStart}&periodeEnd=${periodeEnd}`);
+      if (response.ok) {
+        const data = await response.json();
+        setSampelAuditData(data);
+      } else {
+        alert("Data tidak ditemukan");
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+      alert("Terjadi kesalahan saat mencari data.");
+    } finally {
+      setIsSearching(false);
     }
-    router.push(url.pathname + url.search);
-    setIsSearching(false);
   };
 
   const [isExporting, setIsExporting] = React.useState(false);
@@ -70,7 +78,7 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
           filename = matches[1].replace(/['"]/g, "");
         }
       }
-      
+
       a.download = filename;
       document.body.appendChild(a);
       a.click();
@@ -167,11 +175,11 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
             <div className="flex items-center gap-3 shrink-0 xl:ml-auto">
               <button
                 onClick={() => {
-                  const url = new URL(window.location.href);
-                  if (periodeStart) url.searchParams.set("periodeStart", periodeStart);
-                  if (periodeEnd) url.searchParams.set("periodeEnd", periodeEnd);
-                  if (cetakDate) url.searchParams.set("cetakDate", cetakDate);
-                  router.push(url.pathname + url.search);
+                  const params = new URLSearchParams(window.location.search);
+                  if (periodeStart) params.set("periodeStart", periodeStart);
+                  if (periodeEnd) params.set("periodeEnd", periodeEnd);
+                  if (cetakDate) params.set("cetakDate", cetakDate);
+                  window.location.assign(`?${params.toString()}`);
                 }}
                 className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center gap-2"
               >
@@ -282,11 +290,11 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
                 <div className="space-y-2">
                   <div className="flex flex-col">
                     <span className="text-slate-500">No. Rekening</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.noRekening}</span>
+                    <span className="font-bold text-slate-800">{sampelAuditData?.noRekening}</span>
                   </div>
                   <div className="flex flex-col mt-2">
                     <span className="text-slate-500">Segmen</span>
-                    <span className="font-bold text-slate-800">{sampelAudit?.sektorRiil}</span>
+                    <span className="font-bold text-slate-800">{sampelAuditData?.sektorRiil}</span>
                   </div>
                 </div>
               </div>
@@ -296,7 +304,7 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
                   <h4 className="font-bold text-slate-800 mb-2 border-b border-slate-200 pb-1">1. Nilai Terpakai di Engine CKPN (Input Uji):</h4>
                   <div className="flex flex-col md:flex-row justify-between text-slate-600 bg-slate-50 p-2 rounded border border-slate-100">
                     <span>- Ultimate EAD Amount di Modul CKPN</span>
-                    <span className="font-bold">{formatCurrency(sampelAudit?.nilaiTerpakai.ultimateEadAmount || 0)}</span>
+                    <span className="font-bold">{formatCurrency(sampelAuditData?.nilaiTerpakai?.ultimateEadAmount || 0)}</span>
                   </div>
                 </div>
 
@@ -305,19 +313,19 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
                   <div className="space-y-2 text-slate-600 bg-slate-50 p-3 rounded border border-slate-100">
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Piutang Tercatat di Staging CBS</span>
-                      <span className="font-bold">{formatCurrency(sampelAudit?.penelusuranMundur.piutangTercatatCbs || 0)}</span>
+                      <span className="font-bold">{formatCurrency(sampelAuditData?.penelusuranMundur?.piutangTercatatCbs || 0)}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Nilai Margin Masa Depan (Unearned)</span>
-                      <span className="font-bold text-red-600">{formatCurrency(sampelAudit?.penelusuranMundur.nilaiMarginMasaDepan || 0)}</span>
+                      <span className="font-bold text-red-600">{formatCurrency(sampelAuditData?.penelusuranMundur?.nilaiMarginMasaDepan || 0)}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-100 pb-1">
                       <span>- Pemotongan Matematis Engine Netting</span>
-                      <span className="font-bold">{sampelAudit?.penelusuranMundur.keteranganPemotongan}</span>
+                      <span className="font-bold">{sampelAuditData?.penelusuranMundur?.keteranganPemotongan}</span>
                     </div>
                     <div className="flex justify-between pt-1">
                       <span className="font-bold text-slate-800">- Hasil Rekonstruksi Audit Sistem</span>
-                      <span className="font-bold text-blue-700">{formatCurrency(sampelAudit?.penelusuranMundur.hasilRekonstruksiAudit || 0)}</span>
+                      <span className="font-bold text-blue-700">{formatCurrency(sampelAuditData?.penelusuranMundur?.hasilRekonstruksiAudit || 0)}</span>
                     </div>
                   </div>
                 </div>
@@ -327,11 +335,11 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
                   <div className="space-y-2 text-slate-600 bg-slate-50 p-3 rounded border border-slate-100">
                     <div className="flex justify-between">
                       <span>- Selisih (Variance)</span>
-                      <span className="font-bold text-green-700">{formatCurrency(sampelAudit?.kesimpulanVerifikasi.selisihVariance || 0)}</span>
+                      <span className="font-bold text-green-700">{formatCurrency(sampelAuditData?.kesimpulanVerifikasi?.selisihVariance || 0)}</span>
                     </div>
                     <div className="flex justify-between items-center mt-2">
                       <span>- Status Tagging DPS</span>
-                      <span className="font-bold text-green-800 bg-green-100 border border-green-300 px-2 py-1 rounded text-xs">{sampelAudit?.kesimpulanVerifikasi.statusTagging}</span>
+                      <span className="font-bold text-green-800 bg-green-100 border border-green-300 px-2 py-1 rounded text-xs">{sampelAuditData?.kesimpulanVerifikasi?.statusTagging}</span>
                     </div>
                   </div>
                 </div>

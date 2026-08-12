@@ -2,6 +2,8 @@ import React from "react";
 import Stage2KombinasiView from "@/lib/laporan-stage2-kombinasi/components/Stage2KombinasiView";
 import { getLaporanStage2KombinasiFromDB } from "@/lib/laporan-stage2-kombinasi/services/stage2KombinasiDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Stage 2 Kombinasi | Regulator Dashboard",
   description: "Laporan Uji Integritas Alokasi Stage 2 Kombinasi (SICR & Default Impaired)",

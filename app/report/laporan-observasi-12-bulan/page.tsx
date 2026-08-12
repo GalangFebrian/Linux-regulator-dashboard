@@ -2,6 +2,8 @@ import React from "react";
 import Observasi12BulanView from "@/lib/laporan-observasi-12-bulan/components/Observasi12BulanView";
 import { getLaporanObservasi12BulanFromDB } from "@/lib/laporan-observasi-12-bulan/services/observasi12BulanDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Observasi 12 Bulan | Regulator Dashboard",
   description: "Laporan Rekonsiliasi Penutupan Jendela Observasi 12 Bulan",

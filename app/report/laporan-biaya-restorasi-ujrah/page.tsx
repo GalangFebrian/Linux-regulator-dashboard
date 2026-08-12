@@ -2,6 +2,8 @@ import React, { Suspense } from "react";
 import BiayaRestorasiUjrahView from "@/lib/laporan-biaya-restorasi-ujrah/components/BiayaRestorasiUjrahView";
 import { getLaporanBiayaRestorasiUjrahFromDB } from "@/lib/laporan-biaya-restorasi-ujrah/services/biayaRestorasiUjrahDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Biaya Restorasi & Ujrah | Regulator Dashboard",
   description: "Laporan Kalkulasi Biaya Restorasi Fisik & Ujrah Perbaikan",

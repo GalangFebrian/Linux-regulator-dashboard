@@ -2,6 +2,8 @@ import React from "react";
 import StagingIntegrityView from "@/lib/laporan-staging-integrity/components/StagingIntegrityView";
 import { getLaporanStagingIntegrityFromDB } from "@/lib/laporan-staging-integrity/services/stagingIntegrityDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Staging Integrity | Regulator Dashboard",
   description: "Laporan Uji Integritas Alokasi Stage (Staging Integrity Test)",

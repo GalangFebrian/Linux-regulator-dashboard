@@ -1,6 +1,8 @@
 import { getLaporanJurnalCkpnSyariahFromDB, getDefaultPeriode } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
 import JurnalCkpnSyariahView from "@/lib/laporan-rekonsiliasi-delta-ckpn/components/JurnalCkpnSyariahView";
 
+export const dynamic = "force-dynamic";
+
 export default async function LaporanRekonsiliasiDeltaCkpnPage({
   searchParams,
 }: {

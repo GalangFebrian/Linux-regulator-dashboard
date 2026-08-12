@@ -2,6 +2,8 @@ import { getLaporanLgdFloorValidationFromDB } from "@/lib/laporan-lgd-floor-vali
 import LgdFloorValidationView from "@/lib/laporan-lgd-floor-validation/components/LgdFloorValidationView";
 import { getDefaultPeriode } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
 
+export const dynamic = "force-dynamic";
+
 export default async function LaporanLgdFloorValidationPage({
   searchParams,
 }: {

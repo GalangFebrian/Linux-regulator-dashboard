@@ -2,6 +2,8 @@ import React, { Suspense } from "react";
 import KepatuhanSyariahView from "@/lib/laporan-kepatuhan-syariah/components/KepatuhanSyariahView";
 import { getLaporanKepatuhanSyariahFromDB } from "@/lib/laporan-kepatuhan-syariah/services/kepatuhanSyariahDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Kepatuhan Syariah | Regulator Dashboard",
   description: "Laporan Identifikasi Halal & Kepatuhan Syariah (Sharia Compliance)",

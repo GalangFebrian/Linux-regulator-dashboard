@@ -2,6 +2,8 @@ import React, { Suspense } from "react";
 import KlasifikasiKondisiView from "@/lib/laporan-klasifikasi-kondisi-aset/components/KlasifikasiKondisiView";
 import { getLaporanKlasifikasiKondisiFromDB } from "@/lib/laporan-klasifikasi-kondisi-aset/services/klasifikasiKondisiDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Klasifikasi Kondisi Aset | Regulator Dashboard",
   description: "Laporan Klasifikasi Kondisi Aset (Condition Tagging)",

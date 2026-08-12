@@ -2,6 +2,8 @@ import React from "react";
 import UjiZeroRibaView from "@/lib/laporan-uji-zero-riba/components/UjiZeroRibaView";
 import { getLaporanUjiZeroRibaFromDB } from "@/lib/laporan-uji-zero-riba/services/ujiZeroRibaDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Uji Verifikasi Zero-Riba | Regulator Dashboard",
   description: "Laporan Uji Verifikasi Basis Bebas Riba (Zero-Riba Baseline Verification)",

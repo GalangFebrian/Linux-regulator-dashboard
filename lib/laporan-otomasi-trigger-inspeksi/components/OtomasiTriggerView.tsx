@@ -160,7 +160,7 @@ export default function OtomasiTriggerView({ initialData }: { initialData: Repor
             </h3>
             <div className="bg-white border border-slate-200 p-4 grid grid-cols-1 gap-3 font-mono text-xs md:text-sm text-slate-700">
               <div className="flex flex-col sm:flex-row sm:justify-between border-b border-dashed border-slate-200 pb-2 gap-1 sm:gap-4">
-                <span>Total Rekening Masuk Status NPF Hari Ini</span>
+                <span>Total Rekening Masuk Status NPF</span>
                 <span className="font-bold text-left sm:text-right">{meta.totalRekeningNpf ?? 0} Rekening</span>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between border-b border-dashed border-slate-200 pb-2 gap-1 sm:gap-4">
@@ -168,7 +168,7 @@ export default function OtomasiTriggerView({ initialData }: { initialData: Repor
                 <span className="font-bold text-left sm:text-right">{meta.totalTiketOts ?? 0} Tiket Terdistribusi</span>
               </div>
               <div className="flex flex-col sm:flex-row sm:justify-between pb-2 gap-1 sm:gap-4">
-                <span>Batas Waktu SLA Pengerjaan Lapangan (7 Hari)</span>
+                <span>Batas Waktu SLA Pengerjaan Lapangan (1 Bulan)</span>
                 <span className="font-bold text-left sm:text-right">{meta.batasWaktuSla || "-"}</span>
               </div>
             </div>

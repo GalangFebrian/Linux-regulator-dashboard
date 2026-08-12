@@ -2,6 +2,8 @@ import React, { Suspense } from "react";
 import OtomasiTriggerView from "@/lib/laporan-otomasi-trigger-inspeksi/components/OtomasiTriggerView";
 import { getLaporanOtomasiTriggerFromDB } from "@/lib/laporan-otomasi-trigger-inspeksi/services/otomasiTriggerDb.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Laporan Otomasi Trigger Inspeksi | Regulator Dashboard",
   description: "Laporan Otomasi Trigger Inspeksi Fisik (Asset Condition)",
