@@ -303,8 +303,10 @@ export interface ChartBData {
   eadCashRecovery: number;
   cashRecovery: number;
   selisihCashRecovery: number;
+  eadCollateralRecovery: number;
   collateralRecovery: number;
   selisihCollateralRecovery: number;
+  eadServiceProvider: number;
   nominalAsuransi: number;
   selisihAsuransi: number;
   directCostHaircut: number;
@@ -319,29 +321,31 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
 
     let query = `
       select 
-       sum(isnull(start_default_balance,0)) as Total_EAD_Default 
-      ,sum(isnull(cash_payment_recovery,0)) as Recovery
-      ,sum(isnull(start_default_balance,0)-isnull(cash_payment_recovery,0)) as Selisih
-      ,'CASH RECOVERY' Flag
-      from LGD_Calculation where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
+       sum(isnull(startDefaultBalance,0)) as Total_EAD_Default 
+      ,sum(isnull(pv_cash_recovery,0)) as Recovery
+      ,sum(isnull(startDefaultBalance,0)-isnull(pv_cash_recovery,0)) as Selisih
+      ,'CASH RECOVERY' as Flag
+      from LGD_Calculation_Detail where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
 
       union all
 
       select 
-       sum(isnull(original_currency,0)) as Total_EAD_Default 
-      ,sum(isnull(collateral_recovery,0)) as Recovery
-      ,sum(isnull(original_currency,0)-isnull(collateral_recovery,0)) as Selisih
-      ,'COLLATERAL RECOVERY' Flag
-      from LGD_Calculation where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
+       sum(isnull(evaluationDateBalance,0)) as Total_EAD_Default 
+      ,sum(isnull(PV_Collateral_Recovery,0)) as Recovery
+      ,sum(isnull(evaluationDateBalance,0)-isnull(PV_Collateral_Recovery,0)) as Selisih
+      ,'COLLATERAL RECOVERY' as Flag
+      from LGD_Calculation_Detail where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
 
       union all
 
       select 
-       sum(isnull(original_currency,0)) as Total_EAD_Default 
-      ,sum(isnull(insurance_recovery,0)) as Recovery
-      ,sum(isnull(original_currency,0)-isnull(insurance_recovery,0)) as Selisih
-      ,'SERVICE PROVIDER' Flag
-      from LGD_Calculation where Tanggal_Laporan=@PeriodeLaporan ${akadFilterSimulasi}
+       sum(isnull(evaluationDateBalance,0)-isnull(PV_Collateral_Recovery,0)) as Total_EAD_Default 
+      ,sum(isnull(Nominal_Asuransi,0)) as Recovery
+      ,sum(isnull(evaluationDateBalance,0)-isnull(PV_Collateral_Recovery,0)-isnull(Nominal_Asuransi,0)) as Selisih
+      ,'SERVICE PROVIDER' as Flag
+      from LGD_Calculation_Detail a
+      left join (select Nomor_Rekening,sum(Nominal_Asuransi) Nominal_Asuransi from LGD_Collateral_Recovery group by Nomor_Rekening) b on a.nomorRekening=b.Nomor_Rekening
+      where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
     `;
 
     const req = pool.request();
@@ -358,8 +362,10 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
       eadCashRecovery: 0,
       cashRecovery: 0,
       selisihCashRecovery: 0,
+      eadCollateralRecovery: 0,
       collateralRecovery: 0,
       selisihCollateralRecovery: 0,
+      eadServiceProvider: 0,
       nominalAsuransi: 0,
       selisihAsuransi: 0,
       directCostHaircut: 0,
@@ -377,11 +383,11 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
           chartBData.cashRecovery = rec;
           chartBData.selisihCashRecovery = sel;
         } else if (row.Flag === 'COLLATERAL RECOVERY') {
-          chartBData.ead = ead;
+          chartBData.eadCollateralRecovery = ead;
           chartBData.collateralRecovery = rec;
           chartBData.selisihCollateralRecovery = sel;
         } else if (row.Flag === 'SERVICE PROVIDER') {
-          chartBData.ead = ead;
+          chartBData.eadServiceProvider = ead;
           chartBData.nominalAsuransi = rec;
           chartBData.selisihAsuransi = sel;
         }
@@ -390,8 +396,9 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
     }
 
     return {
-      ead: 0, eadCashRecovery: 0, cashRecovery: 0, selisihCashRecovery: 0, collateralRecovery: 0,
-      selisihCollateralRecovery: 0, nominalAsuransi: 0, selisihAsuransi: 0,
+      ead: 0, eadCashRecovery: 0, cashRecovery: 0, selisihCashRecovery: 0, 
+      eadCollateralRecovery: 0, collateralRecovery: 0, selisihCollateralRecovery: 0, 
+      eadServiceProvider: 0, nominalAsuransi: 0, selisihAsuransi: 0,
       directCostHaircut: 0, selisihDcHaircut: 0
     };
   } catch (error: any) {
@@ -400,8 +407,9 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
       require('fs').writeFileSync('scratch/chartB_error.txt', error.toString() + "\n" + (error.stack || ""));
     } catch (e) { }
     return {
-      ead: 0, eadCashRecovery: 0, cashRecovery: 0, selisihCashRecovery: 0, collateralRecovery: 0,
-      selisihCollateralRecovery: 0, nominalAsuransi: 0, selisihAsuransi: 0,
+      ead: 0, eadCashRecovery: 0, cashRecovery: 0, selisihCashRecovery: 0, 
+      eadCollateralRecovery: 0, collateralRecovery: 0, selisihCollateralRecovery: 0, 
+      eadServiceProvider: 0, nominalAsuransi: 0, selisihAsuransi: 0,
       directCostHaircut: 0, selisihDcHaircut: 0
     };
   }

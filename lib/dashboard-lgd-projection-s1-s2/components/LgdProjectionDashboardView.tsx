@@ -17,6 +17,7 @@ import {
   TrendingUp,
   AlertTriangle,
   ChevronDown,
+  Search,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LgdProjectionFilterData, WatchlistItem, DonutChartsData, ChartBData, ExecutiveSummaryData } from "@/lib/dashboard-lgd-projection-s1-s2/services/lgdProjectionDb.service";
@@ -54,28 +55,44 @@ export default function LgdProjectionDashboardView({
     router.push(`?${params.toString()}`);
   };
 
+  // Search state
+  const [searchQuery, setSearchQuery] = useState("");
+
   // Pagination state
   const [currentPage, setCurrentPage] = React.useState(1);
   const itemsPerPage = 10;
 
-  // Reset page when data changes
+  // Filter Watchlist Data based on search query
+  const filteredWatchlistData = React.useMemo(() => {
+    if (!searchQuery) return initialWatchlistData;
+    const lowerQuery = searchQuery.toLowerCase();
+    return initialWatchlistData.filter(
+      (item) =>
+        item.cif.toLowerCase().includes(lowerQuery) ||
+        item.nomorRekening.toLowerCase().includes(lowerQuery)
+    );
+  }, [initialWatchlistData, searchQuery]);
+
+  // Reset page when data or search changes
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [initialWatchlistData]);
+  }, [filteredWatchlistData]);
 
-  const totalPages = Math.ceil(initialWatchlistData.length / itemsPerPage);
-  const currentTableData = initialWatchlistData.slice(
+  const totalPages = Math.ceil(filteredWatchlistData.length / itemsPerPage);
+  const currentTableData = filteredWatchlistData.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
 
   // Chart B calculations
   const eadVal = initialChartBData?.ead || 0;
-  const eadCashVal = initialChartBData?.eadCashRecovery || eadVal;
+  const eadCashVal = initialChartBData?.eadCashRecovery || 0;
+  const eadColVal = initialChartBData?.eadCollateralRecovery || 0;
+  const eadAsurVal = initialChartBData?.eadServiceProvider || 0;
 
   const totalBar4 = eadCashVal + (initialChartBData?.cashRecovery || 0) + (initialChartBData?.selisihCashRecovery || 0);
-  const totalBar3 = eadVal + (initialChartBData?.collateralRecovery || 0) + (initialChartBData?.selisihCollateralRecovery || 0);
-  const totalBar2 = eadVal + (initialChartBData?.nominalAsuransi || 0) + (initialChartBData?.selisihAsuransi || 0);
+  const totalBar3 = eadColVal + (initialChartBData?.collateralRecovery || 0) + (initialChartBData?.selisihCollateralRecovery || 0);
+  const totalBar2 = eadAsurVal + (initialChartBData?.nominalAsuransi || 0) + (initialChartBData?.selisihAsuransi || 0);
   const totalBar1 = eadVal + (initialChartBData?.directCostHaircut || 0) + (initialChartBData?.selisihDcHaircut || 0);
 
   const maxScale = Math.max(totalBar4, totalBar3, totalBar2, totalBar1) || 1000;
@@ -87,6 +104,8 @@ export default function LgdProjectionDashboardView({
 
   const eadW = getWidth(initialChartBData?.ead || 0);
   const eadCashW = getWidth(eadCashVal);
+  const eadColW = getWidth(eadColVal);
+  const eadAsurW = getWidth(eadAsurVal);
 
   const cashW1 = getWidth(initialChartBData?.cashRecovery || 0);
   const cashW2 = getWidth(initialChartBData?.selisihCashRecovery || 0);
@@ -381,7 +400,7 @@ export default function LgdProjectionDashboardView({
                 {/* Bar 3 (Top) - Cash Recovery */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">3</div>
-                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
+                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadCashVal > 0 ? '100%' : '0%' }}>
                     {/* Left: Blue (EAD) */}
                     <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadCashW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
                       <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadCashVal)}</span>
@@ -404,9 +423,9 @@ export default function LgdProjectionDashboardView({
                 {/* Bar 2 - Collateral Recovery */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">2</div>
-                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
-                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
-                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadVal)}</span>
+                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadColVal > 0 ? '100%' : '0%' }}>
+                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadColW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
+                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadColVal)}</span>
                     </div>
                     {colW1 > 0 && (
                       <div className="h-full flex items-center justify-center overflow-hidden" style={{ width: `${colW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}>
@@ -424,9 +443,9 @@ export default function LgdProjectionDashboardView({
                 {/* Bar 1 - Asuransi */}
                 <div className="relative h-7 flex items-center z-10 group">
                   <div className="absolute -left-6 text-sm text-slate-600 font-bold">1</div>
-                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadVal > 0 ? '100%' : '0%' }}>
-                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
-                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadVal)}</span>
+                  <div className="relative h-5 rounded-sm flex w-full" style={{ width: eadAsurVal > 0 ? '100%' : '0%' }}>
+                    <div className="h-full rounded-l-sm flex items-center justify-center overflow-hidden" style={{ width: `${eadAsurW}%`, backgroundColor: 'rgba(14, 165, 233, 0.15)', border: '1px solid #0284c7', boxShadow: '0 0 4px rgba(14, 165, 233, 0.2)' }}>
+                      <span className="text-[10px] font-semibold text-sky-800 whitespace-nowrap px-1">{formatValue(eadAsurVal)}</span>
                     </div>
                     {asurW1 > 0 && (
                       <div className="h-full flex items-center justify-center overflow-hidden" style={{ width: `${asurW1}%`, backgroundColor: 'rgba(234, 179, 8, 0.15)', borderTop: '1px solid #ca8a04', borderBottom: '1px solid #ca8a04', borderRight: '1px solid #ca8a04', boxShadow: '0 0 4px rgba(234, 179, 8, 0.2)' }}>
@@ -488,13 +507,27 @@ export default function LgdProjectionDashboardView({
         ACTIONABLE WATCHLIST - TOP PROJECTED LGD
       </h3>
       <div className="bg-white border border-slate-300 shadow-sm rounded-lg overflow-hidden">
-        <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center">
-          <span className="text-sm font-bold text-slate-800">
-            TABLE C: FASILITAS DENGAN PROYEKSI LGD TERTINGGI
-          </span>
-          <span className="text-xs text-slate-500 ml-2 font-medium">
-            (RISIKO KERUGIAN ABSOLUT TERBESAR JIKA DEFAULT)
-          </span>
+        <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center">
+            <span className="text-sm font-bold text-slate-800">
+              TABLE C: FASILITAS DENGAN PROYEKSI LGD TERTINGGI
+            </span>
+            <span className="text-xs text-slate-500 ml-2 font-medium">
+              (RISIKO KERUGIAN ABSOLUT TERBESAR JIKA DEFAULT)
+            </span>
+          </div>
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <Search className="h-4 w-4 text-slate-400" />
+            </div>
+            <input
+              type="text"
+              placeholder="Cari CIF / No. Rekening..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="block w-full md:w-64 pl-10 pr-3 py-1.5 border border-slate-300 rounded-md leading-5 bg-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors"
+            />
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -537,10 +570,10 @@ export default function LgdProjectionDashboardView({
                   </td>
                 </tr>
               ))}
-              {initialWatchlistData.length === 0 && (
+              {filteredWatchlistData.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500 italic">
-                    Tidak ada data fasilitias untuk filter yang dipilih
+                  <td colSpan={12} className="px-4 py-8 text-center text-slate-500 italic">
+                    Tidak ada data fasilitas untuk filter yang dipilih
                   </td>
                 </tr>
               )}
