@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardForwardLookingLgdKpiData, RiskQuadrantData } from "../types/forwardLookingLgdKpi";
 import {
   ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
-  PieChart, Pie, Cell, BarChart, Bar, Legend, TooltipProps
+  PieChart, Pie, Cell, BarChart, Bar, Legend
 } from 'recharts';
 import { Filter } from "lucide-react";
 
@@ -30,7 +30,7 @@ const formatCompactCurrency = (value: number) => {
   return `Rp ${value}`;
 };
 
-const CustomScatterTooltip = ({ active, payload }: TooltipProps<any, any>) => {
+const CustomScatterTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
     const data: RiskQuadrantData = payload[0].payload;
     return (
@@ -76,11 +76,77 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
     setCurrentPage(1);
   }, [selectedQuadrant]);
 
-  const filteredCifDetails = cifDetails.filter(c => !selectedQuadrant || c.cif === selectedQuadrant.cif);
+  const filteredCifDetails = useMemo(() => {
+    return cifDetails.filter(c => !selectedQuadrant || c.cif === selectedQuadrant.cif);
+  }, [cifDetails, selectedQuadrant]);
+
   const totalPages = Math.ceil(filteredCifDetails.length / itemsPerPage);
   const currentTableData = filteredCifDetails.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
+
+  const scatterChartMemo = useMemo(() => (
+    <ResponsiveContainer width="100%" height="100%">
+      <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis type="number" dataKey="pd" name="PD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'PD (%)', position: 'insideBottom', offset: -10 }} />
+        <YAxis type="number" dataKey="lgd" name="LGD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'LGD (%)', angle: -90, position: 'insideLeft' }} />
+        <ZAxis type="number" dataKey="ultimateEad" range={[100, 1000]} name="EAD" />
+        <Tooltip content={<CustomScatterTooltip />} cursor={{ strokeDasharray: '3 3' }} />
+        <ReferenceLine x={0.10} stroke="red" strokeDasharray="3 3" label={{ position: 'top', value: 'Threshold PD 10%', fill: 'red', fontSize: 10 }} />
+        <ReferenceLine y={0.50} stroke="red" strokeDasharray="3 3" label={{ position: 'right', value: 'Threshold LGD 50%', fill: 'red', fontSize: 10 }} />
+        <Scatter
+          name="Aman"
+          data={scatterData.filter(d => !(d.pd > 0.1 && d.lgd > 0.5))}
+          fill="#10B981"
+          onClick={(e) => setSelectedQuadrant(e.payload)}
+          className="cursor-pointer"
+        />
+        <Scatter
+          name="Bahaya"
+          data={scatterData.filter(d => (d.pd > 0.1 && d.lgd > 0.5))}
+          fill="#EF4444"
+          onClick={(e) => setSelectedQuadrant(e.payload)}
+          className="cursor-pointer"
+        />
+      </ScatterChart>
+    </ResponsiveContainer>
+  ), [scatterData]);
+
+  const donutChartMemo = useMemo(() => (
+    <ResponsiveContainer width="100%" height="100%">
+      <PieChart>
+        <Pie
+          data={stageData}
+          cx="50%"
+          cy="50%"
+          innerRadius={60}
+          outerRadius={80}
+          paddingAngle={5}
+          dataKey="ckpn"
+          nameKey="stage"
+        >
+          {stageData.map((entry, index) => (
+            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+          ))}
+        </Pie>
+        <Tooltip formatter={(value: any) => formatCurrency(Number(value))} />
+        <Legend />
+      </PieChart>
+    </ResponsiveContainer>
+  ), [stageData]);
+
+  const barChartMemo = useMemo(() => (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={akadData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey="akad" tick={{ fontSize: 10 }} />
+        <YAxis tickFormatter={(val) => formatCompactCurrency(val)} tick={{ fontSize: 10 }} width={75} />
+        <Tooltip formatter={(value: any) => formatCurrency(Number(value))} />
+        <Bar dataKey="ckpn" fill="#0EA5E9" name="CKPN (Rp)" radius={[4, 4, 0, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  ), [akadData]);
 
   return (
     <div className="bg-gray-100 min-h-screen w-full md:p-4 font-sans">
@@ -199,31 +265,7 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
                 🔴 Kuadran Bahaya (PD &gt; 10% &amp; LGD &gt; 50%) - Klik titik untuk detail
               </p>
               <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" dataKey="pd" name="PD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'PD (%)', position: 'insideBottom', offset: -10 }} />
-                    <YAxis type="number" dataKey="lgd" name="LGD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'LGD (%)', angle: -90, position: 'insideLeft' }} />
-                    <ZAxis type="number" dataKey="ultimateEad" range={[100, 1000]} name="EAD" />
-                    <Tooltip content={<CustomScatterTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-                    <ReferenceLine x={0.10} stroke="red" strokeDasharray="3 3" label={{ position: 'top', value: 'Threshold PD 10%', fill: 'red', fontSize: 10 }} />
-                    <ReferenceLine y={0.50} stroke="red" strokeDasharray="3 3" label={{ position: 'right', value: 'Threshold LGD 50%', fill: 'red', fontSize: 10 }} />
-                    <Scatter
-                      name="Aman"
-                      data={scatterData.filter(d => !(d.pd > 0.1 && d.lgd > 0.5))}
-                      fill="#10B981"
-                      onClick={(e) => setSelectedQuadrant(e.payload)}
-                      className="cursor-pointer"
-                    />
-                    <Scatter
-                      name="Bahaya"
-                      data={scatterData.filter(d => (d.pd > 0.1 && d.lgd > 0.5))}
-                      fill="#EF4444"
-                      onClick={(e) => setSelectedQuadrant(e.payload)}
-                      className="cursor-pointer"
-                    />
-                  </ScatterChart>
-                </ResponsiveContainer>
+                {scatterChartMemo}
               </div>
             </div>
 
@@ -233,26 +275,7 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
                   DONUT CHART: Kontribusi CKPN per Stage
                 </h3>
                 <div className="h-[200px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={stageData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="ckpn"
-                        nameKey="stage"
-                      >
-                        {stageData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  {donutChartMemo}
                 </div>
               </div>
 
@@ -261,15 +284,7 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
                   BAR CHART: Kontribusi CKPN per Akad Syariah
                 </h3>
                 <div className="h-[200px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={akadData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="akad" tick={{ fontSize: 10 }} />
-                      <YAxis tickFormatter={(val) => formatCompactCurrency(val)} tick={{ fontSize: 10 }} width={75} />
-                      <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                      <Bar dataKey="ckpn" fill="#0EA5E9" name="CKPN (Rp)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  {barChartMemo}
                 </div>
               </div>
             </div>

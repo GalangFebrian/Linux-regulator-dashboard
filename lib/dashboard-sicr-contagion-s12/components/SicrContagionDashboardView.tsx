@@ -25,17 +25,29 @@ export default function SicrContagionDashboardView({
 
   const { kpi, tableData } = initialData;
 
-  // Pagination state
+  // Pagination and Search state
   const [currentPage, setCurrentPage] = React.useState(1);
+  const [searchQuery, setSearchQuery] = React.useState("");
   const itemsPerPage = 10;
 
-  // Reset page when data changes
+  // Filter data based on search query
+  const filteredTableData = React.useMemo(() => {
+    if (!searchQuery.trim()) return tableData;
+    const query = searchQuery.toLowerCase();
+    return tableData.filter(
+      (row) =>
+        row.cif.toLowerCase().includes(query) ||
+        row.namaNasabah.toLowerCase().includes(query)
+    );
+  }, [tableData, searchQuery]);
+
+  // Reset page when data or search changes
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [tableData]);
+  }, [filteredTableData]);
 
-  const totalPages = Math.ceil(tableData.length / itemsPerPage);
-  const currentTableData = tableData.slice(
+  const totalPages = Math.ceil(filteredTableData.length / itemsPerPage) || 1;
+  const currentTableData = filteredTableData.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
@@ -88,7 +100,7 @@ export default function SicrContagionDashboardView({
   const wfS2Original = (kpi.eadStage2 - kpi.totalContagion) / 1e9;
   const wfS2Final = kpi.eadStage2 / 1e9;
   const wfS1Original = wfS1Final + wfContagion;
-  const maxY = Math.max(wfS1Original, wfS2Final) * 1.2; // Dynamic Max for Y-axis
+  const maxY = Math.max(wfS1Original, wfS2Final) * 1.05; // Dynamic Max for Y-axis
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-6 font-sans">
@@ -267,7 +279,7 @@ export default function SicrContagionDashboardView({
 
                     {/* (-) Contagion */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
-                      <div style={{ position: 'absolute', bottom: `${(wfS1Final / maxY) * 100}%`, width: '80%', backgroundColor: '#f59e0b', height: '12%', zIndex: 10 }}></div>
+                      <div style={{ position: 'absolute', bottom: `${(wfS1Final / maxY) * 100}%`, width: '80%', backgroundColor: '#f59e0b', height: `${Math.max((wfContagion / maxY) * 100, 0.5)}%`, zIndex: 10 }}></div>
                       <span style={{ position: 'absolute', top: `${100 - (wfS1Final / maxY * 100)}%`, marginTop: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(-) Terseret<br />Contagion<br />({formatDynamicLabel(wfContagion)})</span>
                     </div>
 
@@ -285,8 +297,8 @@ export default function SicrContagionDashboardView({
 
                     {/* (+) Contagion */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
-                      <div style={{ position: 'absolute', bottom: `${(wfS2Original / maxY) * 100}%`, width: '80%', backgroundColor: '#f59e0b', height: '12%', zIndex: 10 }}></div>
-                      <span style={{ position: 'absolute', bottom: `calc(${(wfS2Original / maxY) * 100}% + 12%)`, marginBottom: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(+) Tambahan<br />Contagion<br />({formatDynamicLabel(wfContagion)})</span>
+                      <div style={{ position: 'absolute', bottom: `${(wfS2Original / maxY) * 100}%`, width: '80%', backgroundColor: '#f59e0b', height: `${Math.max((wfContagion / maxY) * 100, 0.5)}%`, zIndex: 10 }}></div>
+                      <span style={{ position: 'absolute', bottom: `calc(${((wfS2Original / maxY) * 100) + Math.max((wfContagion / maxY) * 100, 0.5)}% + 8px)`, marginBottom: '8px', color: '#334155', fontSize: '11px', fontWeight: 'bold', textAlign: 'center', lineHeight: '1.3' }}>(+) Tambahan<br />Contagion<br />({formatDynamicLabel(wfContagion)})</span>
                     </div>
 
                     {/* S2 Final */}
@@ -317,7 +329,21 @@ export default function SicrContagionDashboardView({
       </div>
 
       {/* ROW 3: COMPLIANCE WATCHLIST */}
-      <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 px-2">ROW 3: COMPLIANCE WATCHLIST - TOP CIF DENGAN DAMPAK PENULARAN (CONTAGION) TERTINGGI</h2>
+      <div className="flex justify-between items-center mb-2 px-2">
+        <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest">ROW 3: COMPLIANCE WATCHLIST - TOP CIF DENGAN DAMPAK PENULARAN (CONTAGION) TERTINGGI</h2>
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Cari CIF atau Nama Nasabah..."
+            className="text-sm px-3 py-1.5 pr-8 border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 min-w-[280px] bg-white shadow-sm"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <svg className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+          </svg>
+        </div>
+      </div>
       <div className="bg-white rounded-lg border border-slate-300 overflow-hidden shadow-sm mb-6 mx-2">
         <div className="bg-emerald-100 py-3 border-b border-emerald-200 text-center text-sm font-bold text-emerald-900">
           TABLE C: DAFTAR NASABAH (CIF) YANG MENULARKAN STATUS STAGE 2 KE FASILITAS LANCAR (S1 → S2)
@@ -344,6 +370,13 @@ export default function SicrContagionDashboardView({
                 <td className="px-6 py-4 text-slate-600">{row.alasanTrigger}</td>
               </tr>
             ))}
+            {currentTableData.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-6 py-8 text-center text-slate-500 italic">
+                  Tidak ada nasabah yang sesuai dengan pencarian Anda
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
 
