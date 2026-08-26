@@ -1,7 +1,7 @@
 import { getPool } from "@/lib/db";
-import { DashboardForwardLookingLgdKpiData } from "../types/forwardLookingLgdKpi";
+import { DashboardCKPNRekomenIntegrasiKomprehensifData } from "@/lib/dashboard-Rekomendasi-Eksekutif-Integrasi-Komprehensif/types/ckpnRekomenIntegrasiKomprehensif";
 
-export async function getForwardLookingLgdKpiData(params?: { periode?: string; segmen?: string; akad?: string }): Promise<DashboardForwardLookingLgdKpiData> {
+export async function getCKPNRekomenIntegrasiKomprehensifData(params?: { periode?: string; segmen?: string; akad?: string }): Promise<DashboardCKPNRekomenIntegrasiKomprehensifData> {
   let namaBank = "PT. BANK JABAR BANTEN SYARIAH"; // Default
   let posisiData = "2025-12-31"; // Default
   let listSegmen: { id: string, name: string }[] = [];
@@ -28,8 +28,20 @@ export async function getForwardLookingLgdKpiData(params?: { periode?: string; s
   const cifDetails: any[] = [];
   const akadMap: Record<string, number> = {};
 
+  let theme = null;
   try {
     const pool = await getPool();
+
+    const qTheme = await pool.request().query(`
+      select 
+        id, theme_name, is_active, color_bg_header, color_text_primary, 
+        color_text_muted, color_bg_box, color_border, color_accent, updated_at
+      From Ref_Dashboard_Theme 
+      where is_active = 1
+    `);
+    if (qTheme.recordset.length > 0) {
+      theme = qTheme.recordset[0];
+    }
 
     // Fetch Bank Name
     const qBank = await pool.request().query(`select top 1 KETERANGAN from Ref_NamaBank`);
@@ -298,6 +310,7 @@ export async function getForwardLookingLgdKpiData(params?: { periode?: string; s
     scatterData,
     stageData,
     akadData,
-    cifDetails
+    cifDetails,
+    theme
   };
 }

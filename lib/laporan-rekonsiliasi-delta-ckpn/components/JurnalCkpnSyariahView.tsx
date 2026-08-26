@@ -93,314 +93,328 @@ export default function JurnalCkpnSyariahView({
   };
 
   return (
-    <div className="bg-white min-h-screen pb-12 w-full">
-      {/* Header */}
-      <div className="pt-8 pb-6 px-8 relative mb-2">
-        <div className="text-center">
-          <h1 className="text-2xl md:text-[28px] font-black text-slate-800 tracking-wider uppercase mb-2">
-            {initialData.meta.bankName || "PT BANK MUAMALAT INDONESIA TBK"}
-          </h1>
-          <h2 className="text-xs md:text-sm font-bold text-slate-600 uppercase tracking-widest">
-            LAPORAN REKONSILIASI DELTA CKPN & INSTRUKSI JURNAL BERBASIS AKAD
-          </h2>
-        </div>
-        <div className="absolute top-8 right-8">
-          <button
-            onClick={handleExportExcel}
-            disabled={isExporting}
-            className="bg-[#00966C] hover:bg-[#007a57] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-50"
-          >
-            {isExporting ? "Mengunduh..." : "Unduh Laporan (Excel)"}
-          </button>
-        </div>
-      </div>
-
-      {/* Filter Box */}
-      <div className="mx-8 mb-8 bg-[#F8F9FA] border border-slate-200 rounded p-4 flex flex-wrap items-center justify-between gap-6">
-        <div className="flex flex-wrap items-center gap-6">
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Periode Laporan</span>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate.includes("Des") ? "2023-12-31" : startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
-              />
-              <span className="text-xs font-bold text-slate-500">s/d</span>
-              <input
-                type="date"
-                value={endDate.includes("Des") ? "2023-12-31" : endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
-              />
-            </div>
+    <div className="bg-gray-100 min-h-screen w-full md:p-4">
+      <div className="bg-white w-full h-full min-h-screen pb-12 shadow-md">
+        {/* Header */}
+        <div className="pt-8 pb-6 px-8 relative mb-2">
+          <div className="text-center">
+            <h1 className="text-2xl md:text-[28px] font-black text-slate-800 tracking-wider uppercase mb-2">
+              {initialData.meta.bankName || "PT BANK MUAMALAT INDONESIA TBK"}
+            </h1>
+            <h2 className="text-xs md:text-sm font-bold text-slate-600 uppercase tracking-widest">
+              LAPORAN REKONSILIASI DELTA CKPN & INSTRUKSI JURNAL BERBASIS AKAD
+            </h2>
           </div>
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Jenis Akad</span>
-            <select
-              value={selectedAkad}
-              onChange={(e) => setSelectedAkad(e.target.value)}
-              className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+          <div className="absolute top-8 right-8">
+            <button
+              onClick={handleExportExcel}
+              disabled={isExporting}
+              className="bg-[#00966C] hover:bg-[#007a57] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
             >
-              <option value="ALL">Semua Akad ({uniqueAkadList.length})</option>
-              {uniqueAkadList.map((akad) => (
-                <option key={akad} value={akad}>{akad}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Aksi Akuntansi</span>
-            <select
-              value={selectedAksi}
-              onChange={(e) => setSelectedAksi(e.target.value)}
-              className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
-            >
-              <option value="ALL">Semua Aksi</option>
-              {uniqueAksiList.map((aksi) => (
-                <option key={aksi} value={aksi}>{aksi}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Fasilitas / CIF</span>
-            <input
-              type="text"
-              placeholder="Cari..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C] w-32"
-            />
+              {isExporting ? (
+                <>Mengunduh...</>
+              ) : (
+                <>
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Download Excel
+                </>
+              )}
+            </button>
           </div>
         </div>
-        <div>
-          <button
-            onClick={() => {
-              const params = new URLSearchParams();
-              params.set("periodeStart", startDate);
-              params.set("periodeEnd", endDate);
-              if (selectedAkad !== "ALL") params.set("akad", selectedAkad);
-              if (selectedAksi !== "ALL") params.set("aksi", selectedAksi);
-              if (searchQuery) params.set("search", searchQuery);
-              window.location.assign(`?${params.toString()}`);
-            }}
-            className="text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-1.5 rounded transition-colors"
-          >
-            Terapkan Filter
-          </button>
-        </div>
-      </div>
 
-      {ringkasanData.length === 0 && detailData.length === 0 ? (
-        <div className="mx-8 border-t-2 border-b-2 border-[#00966C] py-8 text-center bg-white">
-          <p className="text-xs font-medium text-slate-600">Tidak ada data pada tanggal terpilih</p>
+        <div className="px-4 md:px-8">
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
-      ) : (
-        <>
-          {/* Table 1 Section */}
-          <div className="mx-8 mb-10">
-            <div className="bg-[#F8F9FA] border-l-[4px] border-[#00966C] px-4 py-2.5 mb-4">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                BAGIAN 1: RINGKASAN INTRUKSI JURNAL (JOURNAL VOUCHER SUMMARY)
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">
-                Sistem menampilkan Jurnal Neto per kombinasi Akad dan Aksi Akuntansi.
-              </p>
-            </div>
 
-            {/* Pagination Controls Top 1 */}
-            <div className="flex items-center justify-between pb-4 bg-white">
+        
+        <div className="mx-8 mb-8 bg-[#F8F9FA] border border-slate-200 rounded p-4 flex flex-wrap items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
-                <select
-                  value={itemsPerPage1}
-                  onChange={(e) => {
-                    setItemsPerPage1(Number(e.target.value));
-                    setCurrentPage1(1);
-                  }}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00966C]"
-                >
-                  <option value={10}>10</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                />
+                <span className="text-xs font-bold text-slate-500">s/d</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                />
               </div>
             </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Jenis Akad</span>
+              <select
+                value={selectedAkad}
+                onChange={(e) => setSelectedAkad(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+              >
+                <option value="ALL">Semua Akad ({uniqueAkadList.length})</option>
+                {uniqueAkadList.map((akad) => (
+                  <option key={akad} value={akad}>{akad}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Aksi Akuntansi</span>
+              <select
+                value={selectedAksi}
+                onChange={(e) => setSelectedAksi(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+              >
+                <option value="ALL">Semua Aksi</option>
+                {uniqueAksiList.map((aksi) => (
+                  <option key={aksi} value={aksi}>{aksi}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Fasilitas / CIF</span>
+              <input
+                type="text"
+                placeholder="Cari..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C] w-32"
+              />
+            </div>
+          </div>
+          <div>
+            <button
+              onClick={() => {
+                const params = new URLSearchParams();
+                params.set("periodeStart", startDate);
+                params.set("periodeEnd", endDate);
+                if (selectedAkad !== "ALL") params.set("akad", selectedAkad);
+                if (selectedAksi !== "ALL") params.set("aksi", selectedAksi);
+                if (searchQuery) params.set("search", searchQuery);
+                window.location.assign(`?${params.toString()}`);
+              }}
+              className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              Terapkan Filter
+            </button>
+          </div>
+        </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#E8F5E9] text-[#00695C] border-y-2 border-[#00966C]">
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">Jenis Akad (Dinamis)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">Aksi Akuntansi (Dinamis)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right whitespace-nowrap">Total Delta (Nominal Rp)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">COA Debet (Dinamis)</th>
-                    <th className="px-4 py-3 font-bold whitespace-nowrap">COA Kredit (Dinamis)</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white">
-                  {paginatedRingkasan.map((item, idx) => (
-                    <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
-                      <td className="px-4 py-3 border-r border-slate-200 font-medium">{item.jenisAkad}</td>
-                      <td className="px-4 py-3 border-r border-slate-200">
-                        {item.aksiAkuntansi}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200">{formatRupiah(item.totalDelta)}</td>
-                      <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700">{item.coaDebet}</td>
-                      <td className="px-4 py-3 font-mono text-slate-700">{item.coaKredit}</td>
+        {ringkasanData.length === 0 && detailData.length === 0 ? (
+          <div className="mx-8 border border-slate-200 rounded-md py-8 text-center bg-white shadow-sm">
+            <p className="text-xs font-medium text-slate-500 italic">Data tidak tersedia pada tanggal terpilih</p>
+          </div>
+        ) : (
+          <>
+            {/* Table 1 Section */}
+            <div className="mx-8 mb-10">
+              <div className="bg-[#F8F9FA] border-l-[4px] border-[#00966C] px-4 py-2.5 mb-4">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  BAGIAN 1: RINGKASAN INTRUKSI JURNAL (JOURNAL VOUCHER SUMMARY)
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  Sistem menampilkan Jurnal Neto per kombinasi Akad dan Aksi Akuntansi.
+                </p>
+              </div>
+
+              {/* Pagination Controls Top 1 */}
+              <div className="flex items-center justify-between pb-4 bg-white">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
+                  <select
+                    value={itemsPerPage1}
+                    onChange={(e) => {
+                      setItemsPerPage1(Number(e.target.value));
+                      setCurrentPage1(1);
+                    }}
+                    className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00966C]"
+                  >
+                    <option value={10}>10</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800 border-b border-slate-300">
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Jenis Akad (Dinamis)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Aksi Akuntansi (Dinamis)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Total Delta (Nominal Rp)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">COA Debet (Dinamis)</th>
+                      <th className="px-4 py-3 font-bold uppercase text-xs tracking-wider">COA Kredit (Dinamis)</th>
                     </tr>
-                  ))}
-                  <tr className="bg-[#F8F9FA] border-y-2 border-[#00966C] font-bold text-slate-800">
-                    <td colSpan={2} className="px-4 py-3 border-r border-slate-200">TOTAL BANK</td>
-                    <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-slate-200 bg-[#FFF2CC]">{formatRupiah(initialData.summaryCards?.netDelta || 0)}</td>
-                    <td colSpan={2} className="px-4 py-3"></td>
-                  </tr>
-                </tbody>
-              </table>
-              {/* Pagination Controls 1 */}
-              <div className="flex items-center justify-between py-4 bg-white mt-2">
-                <span className="text-xs text-slate-500 ml-2">Menampilkan {((currentPage1 - 1) * itemsPerPage1) + 1} - {Math.min(currentPage1 * itemsPerPage1, totalItems1)} dari {totalItems1} baris</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage1(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage1 === 1}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Prev
-                  </button>
-                  <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage1} / {totalPages1}</span>
-                  <button
-                    onClick={() => setCurrentPage1(prev => Math.min(prev + 1, totalPages1))}
-                    disabled={currentPage1 === totalPages1}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Next
-                  </button>
+                  </thead>
+                  <tbody className="bg-white">
+                    {paginatedRingkasan.map((item, idx) => (
+                      <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                        <td className="px-4 py-3 border-r border-slate-200 font-medium">{item.jenisAkad}</td>
+                        <td className="px-4 py-3 border-r border-slate-200">
+                          {item.aksiAkuntansi}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200">{formatRupiah(item.totalDelta)}</td>
+                        <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700">{item.coaDebet}</td>
+                        <td className="px-4 py-3 font-mono text-slate-700">{item.coaKredit}</td>
+                      </tr>
+                    ))}
+                    <tr className="bg-[#F8F9FA] border-y-2 border-[#00966C] font-bold text-slate-800">
+                      <td colSpan={2} className="px-4 py-3 border-r border-slate-200">TOTAL BANK</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-slate-200 bg-[#FFF2CC]">{formatRupiah(initialData.summaryCards?.netDelta || 0)}</td>
+                      <td colSpan={2} className="px-4 py-3"></td>
+                    </tr>
+                  </tbody>
+                </table>
+                {/* Pagination Controls 1 */}
+                <div className="flex items-center justify-between py-4 bg-white mt-2">
+                  <span className="text-xs text-slate-500 ml-2">Menampilkan {((currentPage1 - 1) * itemsPerPage1) + 1} - {Math.min(currentPage1 * itemsPerPage1, totalItems1)} dari {totalItems1} baris</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setCurrentPage1(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage1 === 1}
+                      className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                    >
+                      Sebelumnya
+                    </button>
+                    <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage1} / {totalPages1}</span>
+                    <button
+                      onClick={() => setCurrentPage1(prev => Math.min(prev + 1, totalPages1))}
+                      disabled={currentPage1 === totalPages1}
+                      className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                    >
+                      Selanjutnya
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Table 2 Section */}
-          <div className="mx-8">
-            <div className="bg-[#F8F9FA] border-l-[4px] border-[#00966C] px-4 py-2.5 mb-4">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                BAGIAN 2: DETAIL VALIDASI DELTA & PEMETAAN COA PER FASILITAS (AUDIT TRAIL)
-              </h3>
-            </div>
-
-            {/* Pagination Controls Top 2 */}
-            <div className="flex items-center justify-between pb-4 bg-white">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
-                <select
-                  value={itemsPerPage2}
-                  onChange={(e) => {
-                    setItemsPerPage2(Number(e.target.value));
-                    setCurrentPage2(1);
-                  }}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00966C]"
-                >
-                  <option value={10}>10</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
+            {/* Table 2 Section */}
+            <div className="mx-8">
+              <div className="bg-[#F8F9FA] border-l-[4px] border-[#00966C] px-4 py-2.5 mb-4">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  BAGIAN 2: DETAIL VALIDASI DELTA & PEMETAAN COA PER FASILITAS (AUDIT TRAIL)
+                </h3>
               </div>
-            </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#E8F5E9] text-[#00695C] border-y-2 border-[#00966C]">
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">No_Fasilitas</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">CIF</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">Jenis Akad</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right whitespace-nowrap">EAD Netto (Pur)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right whitespace-nowrap">Target ECL (A)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right whitespace-nowrap">Saldo CKPN (B)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right whitespace-nowrap">Delta (A-B)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-center whitespace-nowrap">Aksi Akunt</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">COA Debet (Mapped)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold whitespace-nowrap">COA Kredit (Mapped)</th>
-                    <th className="px-4 py-3 font-bold whitespace-nowrap">Narasi Jurnal (Dinamis)</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white">
-                  {(() => {
-                    const groups: { akad: string; items: typeof paginatedDetail }[] = [];
-                    paginatedDetail.forEach(item => {
-                      const group = groups.find(g => g.akad === item.jenisAkad);
-                      if (group) {
-                        group.items.push(item);
-                      } else {
-                        groups.push({ akad: item.jenisAkad, items: [item] });
-                      }
-                    });
-
-                    return groups.map((group) => {
-                      const { akad, items } = group;
-                      const subtotal = initialData.subtotalsByAkad?.find(s => s.jenisAkad === akad);
-                      return (
-                        <React.Fragment key={akad}>
-                          {items.map((item, idx) => (
-                            <tr key={`${akad}-${idx}`} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
-                              <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-900 whitespace-nowrap">{item.noFasilitas}</td>
-                              <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-700 whitespace-nowrap">{item.cif}</td>
-                              <td className="px-4 py-3 border-r border-slate-200 font-bold text-slate-800 bg-[#F3F4F6] whitespace-nowrap">{item.jenisAkad}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200 whitespace-nowrap">{formatRupiah(item.eadNetto)}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200 whitespace-nowrap">{formatRupiah(item.targetEcl)}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200 whitespace-nowrap">{formatRupiah(item.saldoCkpn)}</td>
-                              <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200 whitespace-nowrap">{formatRupiah(item.delta)}</td>
-                              <td className="px-4 py-3 text-center border-r border-slate-200 whitespace-nowrap">
-                                {item.aksiAkuntansi}
-                              </td>
-                              <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700 text-center whitespace-nowrap">{item.coaDebet}</td>
-                              <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700 text-center whitespace-nowrap">{item.coaKredit}</td>
-                              <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{item.narasiJurnal}</td>
-                            </tr>
-                          ))}
-                          {subtotal && (
-                            <tr className="bg-[#FFF2CC] border-y-2 border-[#FFC000] font-bold text-slate-800">
-                              <td colSpan={3} className="px-4 py-3 border-r border-[#FFC000] uppercase text-right">SUBTOTAL {akad}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000] whitespace-nowrap">{formatRupiah(subtotal.sumEadNetto)}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000] whitespace-nowrap">{formatRupiah(subtotal.sumTargetEcl)}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000] whitespace-nowrap">{formatRupiah(subtotal.sumSaldoCkpn)}</td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000] whitespace-nowrap">{formatRupiah(subtotal.sumDelta)}</td>
-                              <td colSpan={4} className="px-4 py-3"></td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      );
-                    });
-                  })()}
-                </tbody>
-              </table>
-
-              {/* Pagination Controls 2 */}
-              <div className="flex items-center justify-between py-4 bg-white mt-2">
-                <span className="text-xs text-slate-500 ml-2">Menampilkan {((currentPage2 - 1) * itemsPerPage2) + 1} - {Math.min(currentPage2 * itemsPerPage2, totalItems2)} dari {totalItems2} baris</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage2(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage2 === 1}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+              {/* Pagination Controls Top 2 */}
+              <div className="flex items-center justify-between pb-4 bg-white">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
+                  <select
+                    value={itemsPerPage2}
+                    onChange={(e) => {
+                      setItemsPerPage2(Number(e.target.value));
+                      setCurrentPage2(1);
+                    }}
+                    className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00966C]"
                   >
-                    Prev
-                  </button>
-                  <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage2} / {totalPages2}</span>
-                  <button
-                    onClick={() => setCurrentPage2(prev => Math.min(prev + 1, totalPages2))}
-                    disabled={currentPage2 === totalPages2}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Next
-                  </button>
+                    <option value={10}>10</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800 border-b border-slate-300">
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">No_Fasilitas</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">CIF</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Jenis Akad</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">EAD Netto (Pur)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Target ECL (A)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Saldo CKPN (B)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Delta (A-B)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-center">Aksi Akunt</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">COA Debet (Mapped)</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">COA Kredit (Mapped)</th>
+                      <th className="px-4 py-3 font-bold uppercase text-xs tracking-wider">Narasi Jurnal (Dinamis)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white">
+                    {(() => {
+                      const groups: { akad: string; items: typeof paginatedDetail }[] = [];
+                      paginatedDetail.forEach(item => {
+                        const group = groups.find(g => g.akad === item.jenisAkad);
+                        if (group) {
+                          group.items.push(item);
+                        } else {
+                          groups.push({ akad: item.jenisAkad, items: [item] });
+                        }
+                      });
+
+                      return groups.map((group) => {
+                        const { akad, items } = group;
+                        const subtotal = initialData.subtotalsByAkad?.find(s => s.jenisAkad === akad);
+                        return (
+                          <React.Fragment key={akad}>
+                            {items.map((item, idx) => (
+                              <tr key={`${akad}-${idx}`} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                                <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-900">{item.noFasilitas}</td>
+                                <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-700">{item.cif}</td>
+                                <td className="px-4 py-3 border-r border-slate-200 font-bold text-slate-800 bg-[#F3F4F6]">{item.jenisAkad}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatRupiah(item.eadNetto)}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatRupiah(item.targetEcl)}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatRupiah(item.saldoCkpn)}</td>
+                                <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200">{formatRupiah(item.delta)}</td>
+                                <td className="px-4 py-3 text-center border-r border-slate-200">
+                                  {item.aksiAkuntansi}
+                                </td>
+                                <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700 text-center">{item.coaDebet}</td>
+                                <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700 text-center">{item.coaKredit}</td>
+                                <td className="px-4 py-3 text-slate-600">{item.narasiJurnal}</td>
+                              </tr>
+                            ))}
+                            {subtotal && (
+                              <tr className="bg-[#FFF2CC] border-y-2 border-[#FFC000] font-bold text-slate-800">
+                                <td colSpan={3} className="px-4 py-3 border-r border-[#FFC000] uppercase text-right">SUBTOTAL {akad}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumEadNetto)}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumTargetEcl)}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumSaldoCkpn)}</td>
+                                <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumDelta)}</td>
+                                <td colSpan={4} className="px-4 py-3"></td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      });
+                    })()}
+                  </tbody>
+                </table>
+
+                {/* Pagination Controls 2 */}
+                <div className="flex items-center justify-between py-4 bg-white mt-2">
+                  <span className="text-xs text-slate-500 ml-2">Menampilkan {((currentPage2 - 1) * itemsPerPage2) + 1} - {Math.min(currentPage2 * itemsPerPage2, totalItems2)} dari {totalItems2} baris</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setCurrentPage2(prev => Math.max(prev - 1, 1))}
+                      disabled={currentPage2 === 1}
+                      className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                    >
+                      Sebelumnya
+                    </button>
+                    <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage2} / {totalPages2}</span>
+                    <button
+                      onClick={() => setCurrentPage2(prev => Math.min(prev + 1, totalPages2))}
+                      disabled={currentPage2 === totalPages2}
+                      className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                    >
+                      Selanjutnya
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -20,5 +20,9 @@ export default async function LaporanRekonsiliasiDeltaCkpnPage({
   const periodeEnd = periodeEndParam || defaultPeriode;
 
   const data = await getLaporanJurnalCkpnSyariahFromDB(periodeStart, periodeEnd, false, "ALL", akadParam, aksiParam, searchParam);
-  return <JurnalCkpnSyariahView initialData={data} initialAkad={akadParam} initialAksi={aksiParam} initialSearch={searchParam} />;
+  return (
+    <main className="min-h-screen bg-gray-100">
+      <JurnalCkpnSyariahView initialData={data} initialAkad={akadParam} initialAksi={aksiParam} initialSearch={searchParam} />
+    </main>
+  );
 }

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { ReportFinalCkpnData } from "@/lib/laporan-final-ckpn/types/finalCkpn";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -143,10 +143,10 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
         </div>
 
         <div className="px-4 md:px-8">
-          <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        {/* Metadata/Filter Box */}
+        
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 lg:gap-6">
@@ -206,8 +206,9 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                   params.set("periodeEnd", endDate);
                   window.location.assign(`?${params.toString()}`);
                 }}
-                className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+                className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
               >
+                <Filter className="w-4 h-4" />
                 Terapkan Filter
               </button>
             </div>
@@ -336,7 +337,7 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                       <span className="font-bold">Variance thd Manual Excel</span>
                       {sampelAuditData ? (
                         <span className={`font-bold ${sampelAuditData.ujiRekalkulasi?.varianceStatus === 'MATCH' ? 'text-green-700' : 'text-red-700'}`}>
-                          {formatCurrency(sampelAuditData.ujiRekalkulasi?.variance || 0)} 
+                          {formatCurrency(sampelAuditData.ujiRekalkulasi?.variance || 0)}
                           <span className={`px-1 py-0.5 rounded ml-1 border ${sampelAuditData.ujiRekalkulasi?.varianceStatus === 'MATCH' ? 'bg-green-100 border-green-300' : 'bg-red-100 border-red-300'}`}>
                             ({sampelAuditData.ujiRekalkulasi?.varianceStatus || 'MATCH'})
                           </span>

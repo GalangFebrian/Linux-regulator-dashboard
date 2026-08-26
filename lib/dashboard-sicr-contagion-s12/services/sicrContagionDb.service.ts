@@ -44,6 +44,23 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
   };
 
   const pool = await getPool();
+
+  let theme = null;
+  try {
+    const qTheme = await pool.request().query(`
+      select 
+        id, theme_name, is_active, color_bg_header, color_text_primary, 
+        color_text_muted, color_bg_box, color_border, color_accent, updated_at
+      From Ref_Dashboard_Theme 
+      where is_active = 1
+    `);
+    if (qTheme.recordset.length > 0) {
+      theme = qTheme.recordset[0];
+    }
+  } catch (e) {
+    console.error("Failed to fetch theme:", e);
+  }
+
   let kpiData = defaultFallback.kpi;
   let s3LeakCount = 0;
 
@@ -159,6 +176,7 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
     kpi: kpiData,
     tableData: fetchedTableData,
     auditSignature,
-    namaBank
+    namaBank,
+    theme
   };
 }

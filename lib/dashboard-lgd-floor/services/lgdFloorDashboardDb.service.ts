@@ -4,6 +4,22 @@ import type { ReportLgdFloorDashboardData, LgdFloorDashboardItem } from "@/lib/d
 export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloorDashboardData> {
   const pool = await getPool();
 
+  let theme = null;
+  try {
+    const qTheme = await pool.request().query(`
+      select 
+        id, theme_name, is_active, color_bg_header, color_text_primary, 
+        color_text_muted, color_bg_box, color_border, color_accent, updated_at
+      From Ref_Dashboard_Theme 
+      where is_active = 1
+    `);
+    if (qTheme.recordset.length > 0) {
+      theme = qTheme.recordset[0];
+    }
+  } catch (e) {
+    console.error("Failed to fetch theme:", e);
+  }
+
   // 0. Fetch Bank Name
   const qBank = await pool.request().query(`select top 1 KETERANGAN from Ref_NamaBank`);
   const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
@@ -66,5 +82,6 @@ export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloo
     bankName,
     snapshotDate,
     segments,
+    theme
   };
 }

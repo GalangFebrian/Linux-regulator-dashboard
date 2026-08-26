@@ -51,10 +51,10 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
         </div>
 
         <div className="px-4 md:px-8">
-          <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        {/* Metadata/Filter Box */}
+        
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Penarikan Data</span>

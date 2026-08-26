@@ -42,9 +42,10 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
   };
 
   return (
-    <div className="bg-white min-h-screen pb-12 w-full">
-      {/* Header */}
-      <div className="pt-8 pb-6 px-4 md:px-8 relative mb-2 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+    <div className="bg-gray-100 min-h-screen w-full md:p-4">
+      <div className="bg-white w-full h-full min-h-screen pb-12 shadow-md">
+        {/* Header */}
+        <div className="pt-8 pb-6 px-4 md:px-8 relative mb-2 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
         <div className="flex-1 w-full text-center md:text-left">
           <h1 className="text-xl md:text-2xl lg:text-[28px] font-black text-slate-800 tracking-wider uppercase mb-2 text-center">
             {meta.bankName || "PT BANK SYARIAH XYZ"}
@@ -69,10 +70,10 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
       </div>
 
       <div className="px-4 md:px-8">
-        <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
-      </div>
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
+        </div>
 
-      {/* Metadata/Filter Box */}
+        
       <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
           <div className="flex flex-wrap items-start gap-4 lg:gap-6">
@@ -120,7 +121,7 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
           <div className="flex items-center gap-3 shrink-0 ml-auto">
             <button
               onClick={handleFilter}
-              className="bg-slate-800 hover:bg-slate-700 text-white px-6 py-2 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full lg:w-auto"
+              className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
             >
               <Filter className="w-3.5 h-3.5" />
               Terapkan Filter
@@ -261,6 +262,7 @@ export default function KepatuhanSyariahView({ initialData }: { initialData: Rep
         </p>
       </div>
 
+      </div>
     </div>
   );
 }

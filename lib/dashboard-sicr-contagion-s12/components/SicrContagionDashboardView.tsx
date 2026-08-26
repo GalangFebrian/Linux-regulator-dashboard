@@ -80,16 +80,16 @@ export default function SicrContagionDashboardView({
   const formatMiliar = (val: number) => {
     const miliar = val / 1e9;
     if (Math.abs(miliar) >= 1000) {
-      return `Rp ${(miliar / 1000).toFixed(1)} Triliun`;
+      return `Rp ${(miliar / 1000).toFixed(2).replace('.', ',')} Triliun`;
     }
-    return `Rp ${miliar.toFixed(1)} Miliar`;
+    return `Rp ${miliar.toFixed(2).replace('.', ',')} Miliar`;
   };
 
   const formatDynamicLabel = (miliarVal: number) => {
     if (Math.abs(miliarVal) >= 1000) {
-      return `${(miliarVal / 1000).toFixed(1)} T`;
+      return `${(miliarVal / 1000).toFixed(2).replace('.', ',')} T`;
     }
-    return `${miliarVal.toFixed(1)} M`;
+    return `${miliarVal.toFixed(2).replace('.', ',')} M`;
   };
 
   const formatRupiah = (val: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val);
@@ -105,16 +105,15 @@ export default function SicrContagionDashboardView({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-6 font-sans">
       {/* HEADER PANEL */}
-      <div className="mb-6 rounded-sm shadow-sm" style={{ backgroundColor: '#144c20' }}>
-        <div className="flex items-center border-b border-white/20" style={{ padding: '12px 16px' }}>
-          <h1 className="text-sm md:text-lg font-bold text-white uppercase tracking-wider">{initialData.namaBank} | ECL INTEGRATION HUB</h1>
-          <div className="mx-3 border-l-2 border-white/50 h-5"></div>
-          <span className="text-emerald-300 font-bold text-sm md:text-lg">SICR Contagion & Staging Report</span>
+      <div className="mb-6 rounded-sm shadow-sm" style={{ backgroundColor: (initialData as any).theme?.color_bg_header || '#144c20' }}>
+        <div className="flex flex-col border-b border-white/20" style={{ padding: '12px 16px' }}>
+          <h1 className="text-sm md:text-lg font-bold uppercase tracking-wider" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>{initialData.namaBank} | ECL INTEGRATION HUB</h1>
+          <h2 className="text-lg md:text-2xl font-bold mt-1.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>SICR Contagion & Staging Report</h2>
         </div>
 
         <div className="flex flex-wrap gap-8 text-sm px-4 py-3">
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">Posisi Data:</span>
+            <span className="font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Posisi Data:</span>
             <input
               type="date"
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer w-40"
@@ -123,7 +122,7 @@ export default function SicrContagionDashboardView({
             />
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">Focus</span>
+            <span className="font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Focus</span>
             <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-80 cursor-pointer"
               value={focus}
@@ -133,7 +132,7 @@ export default function SicrContagionDashboardView({
             </select>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">CABANG</span>
+            <span className="font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>CABANG</span>
             <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-64"
               value={branch}
@@ -154,7 +153,7 @@ export default function SicrContagionDashboardView({
             EAD STAGE 1 VS STAGE 2 RATIO
           </div>
           <div className="flex-1 flex flex-col justify-center items-center py-6 px-4">
-            <div className="text-3xl md:text-4xl font-bold text-slate-800">{s1Ratio.toFixed(0)}% : {s2Ratio.toFixed(0)}%</div>
+            <div className="text-3xl md:text-4xl font-bold text-slate-800">{s1Ratio.toFixed(2).replace('.', ',')}% : {s2Ratio.toFixed(2).replace('.', ',')}%</div>
           </div>
         </div>
 
@@ -174,7 +173,7 @@ export default function SicrContagionDashboardView({
             STAGE 2 MIGRATION RATE <span className="lowercase font-normal text-slate-200">(MoM Trend)</span>
           </div>
           <div className="flex-1 flex flex-col justify-center items-center py-6 px-4">
-            <div className="text-3xl md:text-4xl font-bold text-emerald-600">{migrationRate > 0 ? "+" : ""}{migrationRate.toFixed(2)}%</div>
+            <div className="text-3xl md:text-4xl font-bold text-emerald-600">{migrationRate > 0 ? "+" : ""}{migrationRate.toFixed(2).replace('.', ',')}%</div>
           </div>
         </div>
 

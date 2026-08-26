@@ -2,41 +2,42 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { DashboardForwardLookingLgdKpiData, RiskQuadrantData } from "../types/forwardLookingLgdKpi";
+import { DashboardCKPNRekomenIntegrasiKomprehensifData, RiskQuadrantData } from "@/lib/dashboard-Rekomendasi-Eksekutif-Integrasi-Komprehensif/types/ckpnRekomenIntegrasiKomprehensif";
 import {
   ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
   PieChart, Pie, Cell, BarChart, Bar, Legend
 } from 'recharts';
-import { Filter } from "lucide-react";
+import { Filter, Search } from "lucide-react";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 };
 
 const formatPercent = (value: number) => {
-  return (value * 100).toFixed(2) + "%";
+  return (value * 100).toFixed(2).replace('.', ',') + "%";
 };
 
 const formatCompactCurrency = (value: number) => {
   if (value >= 1_000_000_000_000) {
-    return `Rp ${(value / 1_000_000_000_000).toFixed(1)}T`;
+    return `Rp ${(value / 1_000_000_000_000).toFixed(2).replace('.', ',')} T`;
   } else if (value >= 1_000_000_000) {
-    return `Rp ${(value / 1_000_000_000).toFixed(1)}M`;
+    return `Rp ${(value / 1_000_000_000).toFixed(2).replace('.', ',')} M`;
   } else if (value >= 1_000_000) {
-    return `Rp ${(value / 1_000_000).toFixed(1)}Jt`;
+    return `Rp ${(value / 1_000_000).toFixed(2).replace('.', ',')} Jt`;
   } else if (value >= 1_000) {
-    return `Rp ${(value / 1_000).toFixed(0)}Rb`;
+    return `Rp ${(value / 1_000).toFixed(2).replace('.', ',')} Rb`;
   }
   return `Rp ${value}`;
 };
 
 const CustomScatterTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
-    const data: RiskQuadrantData = payload[0].payload;
+    const data = payload[0].payload;
     return (
       <div className="bg-white p-3 border border-slate-200 shadow-md rounded text-sm font-mono">
-        <p className="font-bold text-slate-800 mb-1">{data.namaNasabah} (CIF: {data.cif})</p>
-        <p className="text-slate-600">EAD: <span className="font-bold">{formatCurrency(data.ultimateEad)}</span></p>
+        <p className="font-bold text-slate-800 mb-1">Agregat Portofolio</p>
+        <p className="text-slate-600">Jumlah Fasilitas: <span className="font-bold">{data.count}</span></p>
+        <p className="text-slate-600">Total EAD: <span className="font-bold">{formatCurrency(data.ultimateEad)}</span></p>
         <p className="text-slate-600">PD: <span className="font-bold">{formatPercent(data.pd)}</span></p>
         <p className="text-slate-600">LGD: <span className="font-bold">{formatPercent(data.lgd)}</span></p>
         <p className={`mt-2 font-bold ${data.pd > 0.1 && data.lgd > 0.5 ? 'text-red-600' : 'text-green-600'}`}>
@@ -48,7 +49,7 @@ const CustomScatterTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-export default function ForwardLookingLgdKpiView({ initialData }: { initialData: DashboardForwardLookingLgdKpiData }) {
+export default function CKPNRekomenIntegrasiKomprehensifView({ initialData }: { initialData: DashboardCKPNRekomenIntegrasiKomprehensifData }) {
   const { meta, summary, scatterData, stageData, akadData, cifDetails } = initialData;
   const router = useRouter();
 
@@ -58,56 +59,95 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
   const [filterAkad, setFilterAkad] = useState(meta.jenisAkad || "ALL AKAD");
 
   // Pagination & Quadrant State
-  const [selectedQuadrant, setSelectedQuadrant] = useState<RiskQuadrantData | null>(null);
+  const [selectedQuadrant, setSelectedQuadrant] = useState<any | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const handleApplyFilters = () => {
-    // Build query params
+  const handleFilterChange = (key: string, value: string) => {
+    // Update local state for immediate feedback
+    if (key === 'periode') setFilterPeriode(value);
+    if (key === 'segmen') setFilterSegmen(value);
+    if (key === 'akad') setFilterAkad(value);
+
+    // Build query params for router push
     const params = new URLSearchParams();
-    if (filterPeriode) params.set('periode', filterPeriode);
-    if (filterSegmen) params.set('segmen', filterSegmen);
-    if (filterAkad) params.set('akad', filterAkad);
+    params.set('periode', key === 'periode' ? value : filterPeriode);
+    params.set('segmen', key === 'segmen' ? value : filterSegmen);
+    params.set('akad', key === 'akad' ? value : filterAkad);
 
     router.push(`?${params.toString()}`);
   };
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedQuadrant]);
+  }, [selectedQuadrant, searchQuery]);
+
+  const groupedScatterData = useMemo(() => {
+    const grouped = new Map();
+    scatterData.forEach(d => {
+      const roundedPd = Number(d.pd.toFixed(4));
+      const roundedLgd = Number(d.lgd.toFixed(4));
+
+      const key = `${roundedPd}-${roundedLgd}`;
+      if (!grouped.has(key)) {
+        grouped.set(key, { ...d, pd: roundedPd, lgd: roundedLgd, count: 1 });
+      } else {
+        const existing = grouped.get(key);
+        existing.ultimateEad += d.ultimateEad;
+        existing.count += 1;
+      }
+    });
+    return Array.from(grouped.values());
+  }, [scatterData]);
 
   const filteredCifDetails = useMemo(() => {
-    return cifDetails.filter(c => !selectedQuadrant || c.cif === selectedQuadrant.cif);
-  }, [cifDetails, selectedQuadrant]);
+    return cifDetails.filter(c => {
+      const cPdRounded = Number(c.pd.toFixed(4));
+      const cLgdRounded = Number(c.lgd.toFixed(4));
+      const matchQuadrant = !selectedQuadrant || (cPdRounded === selectedQuadrant.pd && cLgdRounded === selectedQuadrant.lgd);
+      const matchSearch = !searchQuery ||
+        (c.cif && c.cif.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (c.namaNasabah && c.namaNasabah.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchQuadrant && matchSearch;
+    });
+  }, [cifDetails, selectedQuadrant, searchQuery]);
 
   const totalPages = Math.ceil(filteredCifDetails.length / itemsPerPage);
   const currentTableData = filteredCifDetails.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
+  const PREMIUM_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
 
   const scatterChartMemo = useMemo(() => (
     <ResponsiveContainer width="100%" height="100%">
-      <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis type="number" dataKey="pd" name="PD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'PD (%)', position: 'insideBottom', offset: -10 }} />
-        <YAxis type="number" dataKey="lgd" name="LGD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'LGD (%)', angle: -90, position: 'insideLeft' }} />
-        <ZAxis type="number" dataKey="ultimateEad" range={[100, 1000]} name="EAD" />
-        <Tooltip content={<CustomScatterTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-        <ReferenceLine x={0.10} stroke="red" strokeDasharray="3 3" label={{ position: 'top', value: 'Threshold PD 10%', fill: 'red', fontSize: 10 }} />
-        <ReferenceLine y={0.50} stroke="red" strokeDasharray="3 3" label={{ position: 'right', value: 'Threshold LGD 50%', fill: 'red', fontSize: 10 }} />
+      <ScatterChart margin={{ top: 25, right: 80, bottom: 20, left: 20 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+        <XAxis type="number" dataKey="pd" name="PD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'PD (%)', position: 'insideBottom', offset: -15, fill: '#64748b', fontSize: 12, fontWeight: 600 }} tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }} axisLine={{ stroke: '#CBD5E1' }} tickLine={{ stroke: '#CBD5E1' }} />
+        <YAxis type="number" dataKey="lgd" name="LGD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'LGD (%)', angle: -90, position: 'insideLeft', fill: '#64748b', fontSize: 12, fontWeight: 600 }} tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }} axisLine={{ stroke: '#CBD5E1' }} tickLine={{ stroke: '#CBD5E1' }} />
+        <ZAxis type="number" dataKey="ultimateEad" range={[80, 400]} name="EAD" />
+        <Tooltip content={<CustomScatterTooltip />} cursor={{ strokeDasharray: '3 3', stroke: '#94A3B8' }} />
+        <ReferenceLine x={0.10} stroke="#94A3B8" strokeDasharray="5 5" label={{ position: 'top', value: 'Threshold PD 10%', fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
+        <ReferenceLine y={0.50} stroke="#94A3B8" strokeDasharray="5 5" label={{ position: 'right', value: 'Threshold LGD 50%', fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
+        <Legend verticalAlign="top" height={40} wrapperStyle={{ fontSize: '12px', fontWeight: 600, color: '#334155' }} />
         <Scatter
-          name="Aman"
-          data={scatterData.filter(d => !(d.pd > 0.1 && d.lgd > 0.5))}
+          name="Aman / Standar"
+          data={groupedScatterData.filter(d => !(d.pd > 0.1 && d.lgd > 0.5))}
           fill="#10B981"
+          fillOpacity={0.7}
+          stroke="#059669"
+          strokeWidth={2}
           onClick={(e) => setSelectedQuadrant(e.payload)}
-          className="cursor-pointer"
+          className="cursor-pointer hover:opacity-80 transition-opacity duration-300"
         />
         <Scatter
-          name="Bahaya"
-          data={scatterData.filter(d => (d.pd > 0.1 && d.lgd > 0.5))}
+          name="Kuadran Bahaya (PD>10%, LGD>50%)"
+          data={groupedScatterData.filter(d => (d.pd > 0.1 && d.lgd > 0.5))}
           fill="#EF4444"
+          fillOpacity={0.7}
+          stroke="#DC2626"
+          strokeWidth={2}
           onClick={(e) => setSelectedQuadrant(e.payload)}
-          className="cursor-pointer"
+          className="cursor-pointer hover:opacity-80 transition-opacity duration-300"
         />
       </ScatterChart>
     </ResponsiveContainer>
@@ -120,30 +160,56 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
           data={stageData}
           cx="50%"
           cy="50%"
-          innerRadius={60}
-          outerRadius={80}
-          paddingAngle={5}
+          innerRadius={65}
+          outerRadius={85}
+          paddingAngle={4}
+          stroke="none"
+          cornerRadius={4}
           dataKey="ckpn"
           nameKey="stage"
         >
           {stageData.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+            <Cell key={`cell-${index}`} fill={PREMIUM_COLORS[index % PREMIUM_COLORS.length]} />
           ))}
         </Pie>
-        <Tooltip formatter={(value: any) => formatCurrency(Number(value))} />
-        <Legend />
+        <Tooltip
+          formatter={(value: any) => formatCurrency(Number(value))}
+          contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+        />
+        <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 600, color: '#475569', paddingTop: '10px' }} />
       </PieChart>
     </ResponsiveContainer>
   ), [stageData]);
 
   const barChartMemo = useMemo(() => (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={akadData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="akad" tick={{ fontSize: 10 }} />
-        <YAxis tickFormatter={(val) => formatCompactCurrency(val)} tick={{ fontSize: 10 }} width={75} />
-        <Tooltip formatter={(value: any) => formatCurrency(Number(value))} />
-        <Bar dataKey="ckpn" fill="#0EA5E9" name="CKPN (Rp)" radius={[4, 4, 0, 0]} />
+      <BarChart data={akadData} margin={{ top: 20, right: 30, left: 10, bottom: 5 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+        <XAxis
+          dataKey="akad"
+          tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+          axisLine={{ stroke: '#CBD5E1' }}
+          tickLine={false}
+        />
+        <YAxis
+          tickFormatter={(val) => formatCompactCurrency(val)}
+          tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+          width={70}
+          axisLine={{ stroke: '#CBD5E1' }}
+          tickLine={false}
+        />
+        <Tooltip
+          formatter={(value: any) => formatCurrency(Number(value))}
+          contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+          cursor={{ fill: '#F1F5F9' }}
+        />
+        <Bar
+          dataKey="ckpn"
+          fill="#3B82F6"
+          name="CKPN (Rp)"
+          radius={[6, 6, 0, 0]}
+          barSize={40}
+        />
       </BarChart>
     </ResponsiveContainer>
   ), [akadData]);
@@ -153,28 +219,29 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
       <div className="bg-white w-full h-full min-h-screen pb-12 shadow-md">
 
         {/* Header */}
-        <div className="px-4 md:px-8 py-4 mb-6" style={{ backgroundColor: '#114224' }}>
+        <div className="px-4 md:px-8 py-4 mb-6" style={{ backgroundColor: (initialData as any).theme?.color_bg_header || '#144c20' }}>
           <div className="flex flex-col gap-4">
-            <div className="text-white text-sm md:text-base font-bold tracking-wide">
-              {meta.namaBank || "PT. BANK JABAR BANTEN SYARIAH"} | ECL INTEGRATION HUB <span className="font-medium ml-1" style={{ color: '#20c997' }}>Dashboard Master Executive: ECL / CKPN Framework (PSAK 413 Syariah)</span>
+            <div className="flex flex-col border-b border-white/20 pb-4">
+              <h1 className="text-sm md:text-lg font-bold uppercase tracking-wider" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>{meta.namaBank || "PT. MADANI INTELSYSDATA"}</h1>
+              <h2 className="text-lg md:text-2xl font-bold mt-1.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Dashboard Master Executive: ECL / CKPN Framework (PSAK 413 Syariah)</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-white text-sm">Posisi Data:</span>
+                <span className="text-sm font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Posisi Data:</span>
                 <input
                   type="date"
                   className="bg-white px-2 py-1 rounded text-sm text-slate-800 outline-none w-[140px]"
                   value={filterPeriode}
-                  onChange={(e) => setFilterPeriode(e.target.value)}
+                  onChange={(e) => handleFilterChange('periode', e.target.value)}
                 />
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-white text-sm">SEGMEN</span>
+                <span className="text-sm font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>SEGMEN</span>
                 <select
                   className="bg-white px-2 py-1 rounded text-sm text-slate-800 outline-none min-w-[140px]"
                   value={filterSegmen}
-                  onChange={(e) => setFilterSegmen(e.target.value)}
+                  onChange={(e) => handleFilterChange('segmen', e.target.value)}
                 >
                   <option value="ALL SEGMEN">ALL SEGMEN</option>
                   {meta.listSegmen && meta.listSegmen.map((segmen, idx) => (
@@ -183,11 +250,11 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
                 </select>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-white text-sm">JENIS AKAD</span>
+                <span className="text-sm font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>JENIS AKAD</span>
                 <select
                   className="bg-white px-2 py-1 rounded text-sm text-slate-800 outline-none min-w-[140px]"
                   value={filterAkad}
-                  onChange={(e) => setFilterAkad(e.target.value)}
+                  onChange={(e) => handleFilterChange('akad', e.target.value)}
                 >
                   <option value="ALL AKAD">ALL AKAD</option>
                   {meta.listAkad && meta.listAkad.map((akad, idx) => (
@@ -196,18 +263,10 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
                 </select>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-white text-sm">CABANG</span>
+                <span className="text-sm font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>CABANG</span>
                 <select className="bg-white px-2 py-1 rounded text-sm text-slate-800 outline-none min-w-[140px]" disabled>
                   <option>ALL CABANG</option>
                 </select>
-              </div>
-              <div className="flex items-center gap-2 ml-4">
-                <button
-                  onClick={handleApplyFilters}
-                  className="bg-[#20c997] hover:bg-[#19a57b] text-white px-4 py-1 rounded text-sm font-bold shadow transition-colors"
-                >
-                  Terapkan
-                </button>
               </div>
             </div>
           </div>
@@ -221,11 +280,11 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white border-t-4 border-t-blue-600 border-l border-r border-b border-slate-200 shadow-sm p-5 flex flex-col justify-center items-center">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Total CKPN Absolut</span>
-              <span className="text-2xl lg:text-3xl font-black text-blue-900">{formatCurrency(summary.totalCkpn)}</span>
+              <span className="text-2xl lg:text-3xl font-black text-blue-900">{formatCompactCurrency(summary.totalCkpn)}</span>
             </div>
             <div className="bg-white border-t-4 border-t-emerald-600 border-l border-r border-b border-slate-200 shadow-sm p-5 flex flex-col justify-center items-center">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ultimate Consolidated EAD</span>
-              <span className="text-2xl lg:text-3xl font-black text-emerald-900">{formatCurrency(summary.totalUltimateEad)}</span>
+              <span className="text-2xl lg:text-3xl font-black text-emerald-900">{formatCompactCurrency(summary.totalUltimateEad)}</span>
             </div>
             <div className="bg-white border-t-4 border-t-amber-500 border-l border-r border-b border-slate-200 shadow-sm p-5 flex flex-col justify-center items-center">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Expected Loss Coverage</span>
@@ -245,7 +304,7 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
             </div>
             <div className="bg-slate-50 border border-slate-200 shadow-sm p-4 text-center">
               <span className="text-xs font-bold text-slate-500 uppercase block mb-1">SICR Contagion Impact</span>
-              <span className="text-xl font-bold text-red-700">{formatCurrency(summary.sicrContagionImpact)}</span>
+              <span className="text-xl font-bold text-red-700">{formatCompactCurrency(summary.sicrContagionImpact)}</span>
             </div>
           </div>
         </div>
@@ -257,33 +316,37 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
           </h2>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-            <div className="bg-white border border-slate-200 shadow-sm p-4">
-              <h3 className="text-xs font-bold text-slate-700 uppercase mb-4 text-center border-b border-slate-100 pb-2">
-                SCATTER PLOT: Risk-Adjusted Concentration
-              </h3>
-              <p className="text-xs text-slate-500 text-center mb-2 italic">
-                🔴 Kuadran Bahaya (PD &gt; 10% &amp; LGD &gt; 50%) - Klik titik untuk detail
-              </p>
-              <div className="h-[300px] w-full">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-md p-5 transition-shadow hover:shadow-lg">
+              <div className="flex flex-col md:flex-row md:justify-between md:items-center border-b border-slate-100 pb-3 mb-4">
+                <h3 className="text-sm font-bold text-slate-800 uppercase">
+                  SCATTER PLOT: Risk-Adjusted Concentration
+                </h3>
+                <span className="text-xs font-medium text-slate-400 bg-slate-50 px-2 py-1 rounded">Klik titik untuk detail</span>
+              </div>
+              <div className="h-[320px] w-full">
                 {scatterChartMemo}
               </div>
             </div>
 
             <div className="flex flex-col gap-6">
-              <div className="bg-white border border-slate-200 shadow-sm p-4 flex-1">
-                <h3 className="text-xs font-bold text-slate-700 uppercase mb-4 text-center border-b border-slate-100 pb-2">
-                  DONUT CHART: Kontribusi CKPN per Stage
-                </h3>
-                <div className="h-[200px] w-full">
+              <div className="bg-white rounded-xl border border-slate-200 shadow-md p-5 transition-shadow hover:shadow-lg flex-1">
+                <div className="flex flex-col md:flex-row md:justify-between md:items-center border-b border-slate-100 pb-3 mb-4">
+                  <h3 className="text-sm font-bold text-slate-800 uppercase">
+                    DONUT CHART: Kontribusi CKPN per Stage
+                  </h3>
+                </div>
+                <div className="h-[220px] w-full mt-2">
                   {donutChartMemo}
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 shadow-sm p-4 flex-1">
-                <h3 className="text-xs font-bold text-slate-700 uppercase mb-4 text-center border-b border-slate-100 pb-2">
-                  BAR CHART: Kontribusi CKPN per Akad Syariah
-                </h3>
-                <div className="h-[200px] w-full">
+              <div className="bg-white rounded-xl border border-slate-200 shadow-md p-5 transition-shadow hover:shadow-lg flex-1">
+                <div className="flex flex-col md:flex-row md:justify-between md:items-center border-b border-slate-100 pb-3 mb-4">
+                  <h3 className="text-sm font-bold text-slate-800 uppercase">
+                    BAR CHART: Kontribusi CKPN per Akad Syariah
+                  </h3>
+                </div>
+                <div className="h-[220px] w-full mt-2">
                   {barChartMemo}
                 </div>
               </div>
@@ -293,14 +356,26 @@ export default function ForwardLookingLgdKpiView({ initialData }: { initialData:
 
         {/* Section 3: Operational View */}
         <div className="mx-4 md:mx-8 mb-8" id="master-cif">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-l-[4px] border-[#00875A] pl-3 mb-4">
-            SECTION 3: OPERATIONAL / ANALYST VIEW (MASTER CIF DRILL-THROUGH)
-          </h2>
+          <div className="flex flex-col md:flex-row md:justify-between md:items-center mb-4 border-l-[4px] border-[#00875A] pl-3 gap-2">
+            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+              SECTION 3: OPERATIONAL / ANALYST VIEW (MASTER CIF DRILL-THROUGH)
+            </h2>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Cari CIF atau Nama..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 pr-3 py-1.5 w-full md:w-64 text-sm bg-white border border-slate-300 rounded focus:outline-none focus:border-[#00875A] focus:ring-1 focus:ring-[#00875A] text-slate-800"
+              />
+              <Search className="absolute left-2.5 top-2 w-4 h-4 text-slate-400" />
+            </div>
+          </div>
 
           {selectedQuadrant && (
             <div className="mb-4 bg-yellow-50 border border-yellow-200 p-3 rounded flex justify-between items-center">
               <span className="text-xs font-bold text-yellow-800">
-                Menampilkan detail dari klik diagram: {selectedQuadrant.namaNasabah}
+                Menampilkan detail dari klik diagram (Titik Agregat - PD: {formatPercent(selectedQuadrant.pd)}, LGD: {formatPercent(selectedQuadrant.lgd)})
               </span>
               <button
                 onClick={() => setSelectedQuadrant(null)}

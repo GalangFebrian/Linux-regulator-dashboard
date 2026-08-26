@@ -135,11 +135,13 @@ export default function LgdFloorDashboardView({ initialData }: Props) {
       <div className="w-full bg-white/40 border border-white rounded-xl shadow-lg overflow-hidden backdrop-blur-sm">
 
         {/* Header */}
-        <div className="flex items-center bg-[#5A125A] p-5 border-b border-white/50">
-          <div className="text-left">
-            <h1 className="text-2xl font-black text-white uppercase tracking-tight">{initialData.bankName}</h1>
-            <p className="text-base font-semibold text-white/80">DASHBOARD AUDIT LGD FLOOR 0% (ANTI-NEGATIVE LGD)</p>
-            <p className="text-sm font-medium text-white/70 mt-1">Deteksi otomatis fasilitas Over-Collateralized dan pembatasan LGD ke 0.00%.</p>
+        <div className="mb-6 rounded-sm shadow-sm flex flex-col justify-center" style={{ backgroundColor: (initialData as any).theme?.color_bg_header || '#144c20', padding: '12px 16px' }}>
+          <div className="flex flex-col" style={{ padding: '12px 16px' }}>
+            <h1 className="text-sm md:text-lg font-bold uppercase tracking-wider" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>{initialData.bankName}</h1>
+            <h2 className="text-lg md:text-2xl font-bold mt-1.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>DASHBOARD AUDIT LGD FLOOR 0% (ANTI-NEGATIVE LGD)</h2>
+            <p className="text-xs font-medium uppercase tracking-wider mt-0.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>
+              Validasi Kontrol Konservatisme PSAK413
+            </p>
           </div>
         </div>
 

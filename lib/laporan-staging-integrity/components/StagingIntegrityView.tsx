@@ -2,7 +2,7 @@
 
 import React from "react";
 import { ReportStagingIntegrityData } from "@/lib/laporan-staging-integrity/types/stagingIntegrity";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
 
 export default function StagingIntegrityView({ initialData }: { initialData: ReportStagingIntegrityData }) {
   const meta = initialData.meta || {};
@@ -123,10 +123,10 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
         </div>
 
         <div className="px-4 md:px-8">
-          <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        {/* Metadata/Filter Box */}
+        
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 xl:gap-6">
@@ -179,6 +179,7 @@ export default function StagingIntegrityView({ initialData }: { initialData: Rep
                 onClick={handleFilter}
                 className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center"
               >
+                <Filter className="w-3 h-3 mr-2" />
                 Terapkan Filter
               </button>
             </div>

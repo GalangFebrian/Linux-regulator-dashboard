@@ -120,25 +120,27 @@ export default function LgdProjectionDashboardView({
   const costW2 = getWidth(initialChartBData?.selisihDcHaircut || 0);
 
   const formatValue = (val: number) => {
-    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(2) + " T";
-    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(2) + " M";
-    if (val >= 1_000_000) return (val / 1_000_000).toFixed(2) + " Jt";
+    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(2).replace('.', ',') + " T";
+    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(2).replace('.', ',') + " M";
+    if (val >= 1_000_000) return (val / 1_000_000).toFixed(2).replace('.', ',') + " Jt";
     return val.toLocaleString('id-ID');
   };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-4 sm:p-6 font-sans">
       {/* HEADER PANEL */}
-      <div className="mb-6 rounded-sm shadow-sm" style={{ backgroundColor: '#144c20' }}>
-        <div className="flex items-center border-b border-white/20" style={{ padding: '12px 16px' }}>
-          <h1 className="text-sm md:text-lg font-bold text-white uppercase tracking-wider">{initialData.namaBank} | ECL INTEGRATION HUB</h1>
-          <div className="mx-3 border-l-2 border-white/50 h-5"></div>
-          <span className="text-emerald-300 font-bold text-sm md:text-lg">LGD Projection & Recovery Framework</span>
+      <div className="mb-6 rounded-sm shadow-sm" style={{ backgroundColor: (initialData as any).theme?.color_bg_header || '#144c20' }}>
+        <div className="flex flex-col border-b border-white/20" style={{ padding: '12px 16px' }}>
+          <h1 className="text-sm md:text-lg font-bold uppercase tracking-wider" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>{initialData.namaBank} | ECL INTEGRATION HUB</h1>
+          <h2 className="text-lg md:text-2xl font-bold mt-1.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>LGD Projection & Recovery Framework</h2>
+          <p className="text-xs font-medium uppercase tracking-wider mt-0.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>
+            MASTER DASHBOARD: FORWARD-LOOKING LGD KPI
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-8 text-sm px-4 py-3">
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">Posisi Data:</span>
+            <span className="font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Posisi Data:</span>
             <input
               type="date"
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 cursor-pointer w-40"
@@ -147,7 +149,7 @@ export default function LgdProjectionDashboardView({
             />
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">Akad:</span>
+            <span className="font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Akad:</span>
             <select
               className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-48 cursor-pointer"
               value={selectedAkad}
@@ -159,11 +161,9 @@ export default function LgdProjectionDashboardView({
             </select>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-white font-medium">Cabang:</span>
-            <select
-              className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-56 cursor-pointer"
-            >
-              <option value="KONSOLIDASI NASIONAL">ALL CABANG</option>
+            <span className="font-medium" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Cabang:</span>
+            <select className="bg-white border border-slate-300 rounded px-3 py-1 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 w-64" disabled>
+              <option>ALL CABANG</option>
             </select>
           </div>
         </div>
@@ -198,7 +198,7 @@ export default function LgdProjectionDashboardView({
             <div className="text-xs text-emerald-700/80 font-bold mb-1">
               PROJECTED LGD
             </div>
-            <div className="text-2xl font-bold text-emerald-700">{(initialExecutiveSummaryData?.projectedAvgLgd || 0).toFixed(2)}%</div>
+            <div className="text-2xl font-bold text-emerald-700">{(initialExecutiveSummaryData?.projectedAvgLgd || 0).toFixed(2).replace('.', ',')}%</div>
             <div className="text-[10px] text-emerald-700/70 mt-1">(Weighted by EAD)</div>
           </div>
         </div>

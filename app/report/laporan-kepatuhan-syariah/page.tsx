@@ -21,7 +21,7 @@ export default async function LaporanKepatuhanSyariahPage({
   const data = await getLaporanKepatuhanSyariahFromDB(periodeStart, periodeEnd);
 
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-gray-100">
       <Suspense fallback={<div className="p-8 text-center">Memuat data...</div>}>
         <KepatuhanSyariahView initialData={data} />
       </Suspense>

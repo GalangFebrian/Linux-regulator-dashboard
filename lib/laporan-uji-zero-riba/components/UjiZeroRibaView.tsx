@@ -121,10 +121,10 @@ export default function UjiZeroRibaView({ initialData }: { initialData: ReportUj
         </div>
 
         <div className="px-4 md:px-8">
-          <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        {/* Metadata/Filter Box */}
+        
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 xl:gap-6">

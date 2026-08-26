@@ -37,7 +37,7 @@ export interface CifDetail {
   alasanPindahS2: string;
 }
 
-export interface DashboardForwardLookingLgdKpiData {
+export interface DashboardCKPNRekomenIntegrasiKomprehensifData {
   meta: {
     namaBank?: string;
     posisiData?: string;

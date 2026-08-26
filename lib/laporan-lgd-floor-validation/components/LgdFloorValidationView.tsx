@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { ReportLgdFloorValidationData } from "@/lib/laporan-lgd-floor-validation/types/lgdFloorValidation";
-import { AlertTriangle, CheckCircle2, ShieldCheck, FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
 
 export default function LgdFloorValidationView({ initialData }: { initialData: ReportLgdFloorValidationData }) {
   const [data] = useState(initialData.data || []);
@@ -81,8 +81,9 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
   };
 
   return (
-    <div className="bg-white min-h-screen pb-12 w-full">
-      {/* Header */}
+    <div className="bg-gray-100 min-h-screen w-full md:p-4">
+      <div className="bg-white w-full h-full min-h-screen pb-12 shadow-md">
+        {/* Header */}
       <div className="pt-8 pb-6 px-8 relative mb-2">
         <div className="text-center">
           <h1 className="text-2xl md:text-[28px] font-black text-slate-800 tracking-wider uppercase mb-2">
@@ -106,37 +107,41 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
             ) : (
               <>
                 <FileSpreadsheet className="w-4 h-4" />
-                Unduh Laporan (Excel)
+                Download Excel
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Filter Box */}
+      <div className="px-4 md:px-8">
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
+        </div>
+
+        
       <div className="mx-8 mb-8 bg-[#F8F9FA] border border-slate-200 rounded p-4 flex flex-wrap items-center justify-between gap-6">
         <div className="flex flex-wrap items-center gap-6">
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Periode Laporan</span>
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
             <div className="flex items-center gap-2">
               <input
                 type="date"
-                value={startDate.includes("Des") ? "2023-12-31" : startDate}
+                value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+                className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
               />
               <span className="text-xs font-bold text-slate-500">s/d</span>
               <input
                 type="date"
-                value={endDate.includes("Des") ? "2023-12-31" : endDate}
+                value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C]"
+                className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Jenis Akad</span>
+          <div className="flex flex-col gap-1 hidden md:flex">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Jenis Akad</span>
             <select
               value={selectedAkad}
               onChange={(e) => setSelectedAkad(e.target.value)}
@@ -149,8 +154,8 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
             </select>
           </div>
 
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status Validasi</span>
+          <div className="flex flex-col gap-1 hidden md:flex">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status Validasi</span>
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
@@ -162,8 +167,8 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
             </select>
           </div>
 
-          <div className="flex items-center gap-4">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pencarian</span>
+          <div className="flex flex-col gap-1 hidden md:flex">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pencarian</span>
             <input
               type="text"
               placeholder="Cari CIF / No Fasilitas..."
@@ -184,14 +189,15 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
               params.set("search", searchQuery);
               window.location.assign(`?${params.toString()}`);
             }}
-            className="text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-1.5 rounded transition-colors"
+            className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
           >
+            <Filter className="w-3.5 h-3.5" />
             Terapkan Filter
           </button>
         </div>
       </div>
 
-      {/* Table Section */}
+        {/* Table Section */}
       <div className="mx-8">
         <div className="bg-[#F8F9FA] border-l-[4px] border-[#00966C] px-4 py-2.5 mb-4">
           <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
@@ -199,94 +205,95 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
           </h3>
         </div>
 
-        {data.length === 0 ? (
-          <div className="border-t-2 border-b-2 border-[#00966C] py-8 text-center bg-white">
-            <p className="text-xs font-medium text-slate-600">Tidak ada data pada tanggal terpilih</p>
+        <div className="flex items-center justify-between pb-4 bg-white">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => {
+                setItemsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00966C]"
+            >
+              <option value={10}>10</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
           </div>
-        ) : (
-          <>
-            {/* Pagination Controls */}
-            <div className="flex items-center justify-between pb-4 bg-white">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
-                <select
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00966C]"
+        </div>
+
+        <div className="overflow-x-auto border border-slate-200 rounded">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-slate-100 text-slate-800 border-b border-slate-300">
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">CIF</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">No. Fasilitas</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Akad</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">EAD Netto</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Net Rec. (NRV)</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">LGD Raw</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Floor Limit</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">LGD Final</th>
+                <th className="px-4 py-3 font-bold uppercase text-xs tracking-wider text-center">Status Validasi</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white">
+              {data.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-8 text-center text-slate-500 italic text-xs">
+                    Data tidak tersedia
+                  </td>
+                </tr>
+              ) : (
+                paginatedData.map((item, idx) => {
+                  const isFloored = item.statusValidasi.includes("FLOORED");
+                  return (
+                    <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                      <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-800">{item.noCif}</td>
+                      <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-800">{item.noFasilitas}</td>
+                      <td className="px-4 py-3 font-medium text-slate-800 border-r border-slate-200">{item.akad}</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">Rp {formatRupiah(item.eadNetto)}</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">Rp {formatRupiah(item.nrv)}</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.lgdRaw)}</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.floorLimit)}</td>
+                      <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.lgdFinal)}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-1 rounded shadow-sm ${isFloored ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
+                          }`}>
+                          {isFloored ? 'FLOORED' : 'PASS'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+
+          {data.length > 0 && (
+            <div className="flex items-center justify-between py-4 bg-white px-4">
+              <span className="text-xs text-slate-500">Menampilkan {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} baris</span>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
                 >
-                  <option value={10}>10</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
+                  Sebelumnya
+                </button>
+                <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage} / {totalPages}</span>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                >
+                  Selanjutnya
+                </button>
               </div>
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#E8F5E9] text-[#00695C] border-y-2 border-[#00966C]">
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold">CIF</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold">No. Fasilitas</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold">Akad</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right">EAD Netto</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right">Net Rec. (NRV)</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right">LGD Raw</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right">Floor Limit</th>
-                    <th className="px-4 py-3 border-r border-[#A5D6A7] font-bold text-right">LGD Final</th>
-                    <th className="px-4 py-3 font-bold text-center">Status Validasi</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white">
-                  {paginatedData.map((item, idx) => {
-                    const isFloored = item.statusValidasi.includes("FLOORED");
-                    return (
-                      <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
-                        <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-800">{item.noCif}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-800">{item.noFasilitas}</td>
-                        <td className="px-4 py-3 font-medium text-slate-800 border-r border-slate-200">{item.akad}</td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">Rp {formatRupiah(item.eadNetto)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">Rp {formatRupiah(item.nrv)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.lgdRaw)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.floorLimit)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.lgdFinal)}</td>
-                        <td className="px-4 py-3 text-center">
-                          <span className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-1 rounded shadow-sm ${isFloored ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
-                            }`}>
-                            {isFloored ? 'FLOORED' : 'PASS'}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              <div className="flex items-center justify-between py-4 bg-white mt-2">
-                <span className="text-xs text-slate-500 ml-2">Menampilkan {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} baris</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Sebelumnya
-                  </button>
-                  <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage} / {totalPages}</span>
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Selanjutnya
-                  </button>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Catatan Audit */}
@@ -299,7 +306,8 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
           </ol>
         </div>
       </div>
-    </div>
+        </div>
+      </div>
   );
 }
 

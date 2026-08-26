@@ -22,5 +22,9 @@ export default async function LaporanLgdFloorValidationPage({
 
   const data = await getLaporanLgdFloorValidationFromDB(periodeStart, periodeEnd, akadParam, searchParam, statusParam);
 
-  return <LgdFloorValidationView initialData={data} />;
+  return (
+    <main className="min-h-screen bg-gray-100">
+      <LgdFloorValidationView initialData={data} />
+    </main>
+  );
 }

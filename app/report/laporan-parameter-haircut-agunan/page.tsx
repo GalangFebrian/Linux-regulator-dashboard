@@ -13,5 +13,9 @@ export default async function LaporanParameterHaircutAgunanPage({
   const agunanParam = typeof resolvedSearchParams.agunan === 'string' ? resolvedSearchParams.agunan : undefined;
 
   const data = await getLaporanHaircutAgunanFromDB(segmenParam, agunanParam);
-  return <HaircutAgunanView initialData={data} initialSegmen={segmenParam} initialAgunan={agunanParam} />;
+  return (
+    <main className="min-h-screen bg-gray-100">
+      <HaircutAgunanView initialData={data} initialSegmen={segmenParam} initialAgunan={agunanParam} />
+    </main>
+  );
 }

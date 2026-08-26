@@ -71,59 +71,63 @@ export default function BiayaRestorasiUjrahView({ initialData }: { initialData: 
         </div>
 
         <div className="px-4 md:px-8">
-          <div className="border-b-[4px] border-double border-slate-300 w-full mb-6"></div>
+          <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        {/* Metadata/Filter Box */}
-        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 flex flex-col xl:flex-row xl:items-end gap-4 xl:gap-6">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-              Tanggal Posisi Data
-            </span>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="bg-white border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-[#00875A] w-[130px]"
-              />
-              <span className="text-xs text-slate-500 font-bold">s/d</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-white border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-[#00875A] w-[130px]"
-              />
+        
+        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
+            <div className="flex flex-wrap items-start gap-4 lg:gap-6">
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                  />
+                  <span className="text-xs font-bold text-slate-500">s/d</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={printDate}
+                    onChange={(e) => setPrintDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1 hidden md:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validasi Sistem</span>
+                <div className="bg-white border border-slate-300 px-3 py-1.5 rounded text-[10px] md:text-xs font-bold text-slate-700 shadow-sm whitespace-nowrap">
+                  {meta.parameterThreshold}
+                </div>
+              </div>
+
             </div>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-              Tanggal Cetak
-            </span>
-            <input
-              type="date"
-              value={printDate}
-              onChange={(e) => setPrintDate(e.target.value)}
-              className="bg-white border border-slate-200 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-sm outline-none focus:border-[#00875A] w-[130px]"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Parameter Threshold</span>
-            <div className="bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm truncate h-[30px] flex items-center w-max">
-              {meta.parameterThreshold}
+            <div className="flex items-center gap-3 shrink-0 ml-auto">
+              <button
+                onClick={handleFilter}
+                className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                Terapkan Filter
+              </button>
             </div>
-          </div>
-
-          <div className="flex flex-col gap-1 justify-end xl:ml-auto">
-            <button
-              onClick={handleFilter}
-              className="bg-slate-800 hover:bg-slate-700 text-white px-5 py-1.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 h-[30px] whitespace-nowrap"
-            >
-              <Filter className="w-3 h-3" />
-              Terapkan Filter
-            </button>
           </div>
         </div>
 
