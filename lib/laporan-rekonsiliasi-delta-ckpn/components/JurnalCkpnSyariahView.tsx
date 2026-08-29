@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { ReportJurnalCkpnData } from "@/lib/laporan-rekonsiliasi-delta-ckpn/types/jurnalCkpn";
 import { FileCheck, FileSpreadsheet, Calendar, Building, Search, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function JurnalCkpnSyariahView({
   initialData,
@@ -15,6 +16,8 @@ export default function JurnalCkpnSyariahView({
   initialAksi?: string;
   initialSearch?: string;
 }) {
+  const theme = useReportTheme();
+
   const [startDate, setStartDate] = useState(initialData.meta.startDate || "2023-12-31");
   const [endDate, setEndDate] = useState(initialData.meta.endDate || "2023-12-31");
   const [selectedAkad, setSelectedAkad] = useState(initialAkad || "ALL");
@@ -106,10 +109,10 @@ export default function JurnalCkpnSyariahView({
             </h2>
           </div>
           <div className="absolute top-8 right-8">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
               disabled={isExporting}
-              className="bg-[#00966C] hover:bg-[#007a57] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
             >
               {isExporting ? (
                 <>Mengunduh...</>
@@ -174,19 +177,9 @@ export default function JurnalCkpnSyariahView({
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Fasilitas / CIF</span>
-              <input
-                type="text"
-                placeholder="Cari..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C] w-32"
-              />
-            </div>
           </div>
           <div>
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
               onClick={() => {
                 const params = new URLSearchParams();
                 params.set("periodeStart", startDate);
@@ -196,7 +189,7 @@ export default function JurnalCkpnSyariahView({
                 if (searchQuery) params.set("search", searchQuery);
                 window.location.assign(`?${params.toString()}`);
               }}
-              className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+              className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm"
             >
               <Filter className="w-3.5 h-3.5" />
               Terapkan Filter
@@ -303,7 +296,7 @@ export default function JurnalCkpnSyariahView({
               </div>
 
               {/* Pagination Controls Top 2 */}
-              <div className="flex items-center justify-between pb-4 bg-white">
+              <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 bg-white gap-4">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
                   <select
@@ -318,6 +311,40 @@ export default function JurnalCkpnSyariahView({
                     <option value={50}>50</option>
                     <option value={100}>100</option>
                   </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Cari Fasilitas / CIF..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="border border-slate-300 rounded px-3 py-1.5 text-xs w-full md:w-64 shadow-sm focus:outline-none focus:border-[#00875A]"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        const params = new URLSearchParams(window.location.search);
+                        params.set("periodeStart", startDate);
+                        params.set("periodeEnd", endDate);
+                        if (selectedAkad !== "ALL") params.set("akad", selectedAkad); else params.delete("akad");
+                        if (selectedAksi !== "ALL") params.set("aksi", selectedAksi); else params.delete("aksi");
+                        if (searchQuery) params.set("search", searchQuery); else params.delete("search");
+                        window.location.assign(`?${params.toString()}`);
+                      }
+                    }}
+                  />
+                  <button
+                    onClick={() => {
+                      const params = new URLSearchParams(window.location.search);
+                      params.set("periodeStart", startDate);
+                      params.set("periodeEnd", endDate);
+                      if (selectedAkad !== "ALL") params.set("akad", selectedAkad); else params.delete("akad");
+                      if (selectedAksi !== "ALL") params.set("aksi", selectedAksi); else params.delete("aksi");
+                      if (searchQuery) params.set("search", searchQuery); else params.delete("search");
+                      window.location.assign(`?${params.toString()}`);
+                    }}
+                    className="bg-[#059669] text-white hover:bg-[#006e4a]  px-4 py-1.5 rounded font-bold text-xs transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    Cari
+                  </button>
                 </div>
               </div>
 

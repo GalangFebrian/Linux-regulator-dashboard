@@ -35,6 +35,8 @@ export interface ReportUjiHitungUlangData {
     metodePengujian?: string;
     toleransiSelisih?: string;
     wormSignature?: string;
+    startDate?: string;
+    endDate?: string;
   };
   ekstraksiData: EkstraksiSampelAuditData;
   rincianSampelList: RincianSampelAuditData[];

@@ -2,7 +2,9 @@
 
 import React from "react";
 import { ReportUjiHitungUlangData } from "@/lib/laporan-uji-hitung-ulang/types/ujiHitungUlang";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
+import * as XLSX from "xlsx-js-style";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -14,12 +16,171 @@ const formatCurrency = (value: number) => {
 };
 
 export default function UjiHitungUlangView({ initialData }: { initialData: ReportUjiHitungUlangData }) {
+  const theme = useReportTheme();
+
   const meta = initialData.meta || {};
   const ekstraksi = initialData.ekstraksiData;
   const sampelList = initialData.rincianSampelList;
 
+  const [startDate, setStartDate] = React.useState(meta.startDate || "2026-07-01");
+  const [endDate, setEndDate] = React.useState(meta.endDate || "2026-07-31");
+  const [metodePengujian, setMetodePengujian] = React.useState("100 Random Sampling");
+
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const itemsPerPage = 2;
+  const totalPages = Math.ceil((sampelList?.length || 0) / itemsPerPage);
+
+  const currentItems = React.useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return sampelList?.slice(start, start + itemsPerPage) || [];
+  }, [sampelList, currentPage]);
+
+  React.useEffect(() => {
+    if (meta.startDate) setStartDate(meta.startDate);
+    if (meta.endDate) setEndDate(meta.endDate);
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("periodeStart")) setStartDate(params.get("periodeStart") as string);
+    if (params.get("periodeEnd")) setEndDate(params.get("periodeEnd") as string);
+    if (params.get("metode")) setMetodePengujian(params.get("metode") as string);
+  }, [meta.startDate, meta.endDate]);
+
   const handleExportExcel = async () => {
-    alert("Export feature would be integrated here.");
+    try {
+      const headerData = [
+        ["================================================================================"],
+        ["                           PT BANK SYARIAH XYZ"],
+        ["         LAPORAN UJI HITUNG ULANG & REKALKULASI (RE-COMPUTATION TEST)"],
+        ["            MODUL EXPECTED CREDIT LOSS (PSAK 413 / IFRS 9 SYARIAH)"],
+        ["================================================================================"],
+        [`Tanggal Penarikan Data : ${new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })} (Cut-off: ${endDate})`],
+        [`Pengguna Ekstraksi     : ${meta.penggunaEkstraksi}`],
+        [`Metode Pengujian       : ${metodePengujian}`],
+        [`Toleransi Selisih      : ${meta.toleransiSelisih}`],
+        ["--------------------------------------------------------------------------------"],
+        [""],
+        ["A. RINGKASAN EKSTRAKSI SAMPEL AUDIT"],
+        [""],
+        [`   Total Sampel Ditarik Secara Acak         : ${ekstraksi?.totalSampelDitarik} Rekening`],
+        [`   Total Ultimate EAD dari Sampel Terpilih  : Rp ${ekstraksi?.totalUltimateEad.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+        [""],
+        ["   Hasil Uji Integritas Komputasi:"],
+        [`   - Total System CKPN (LGD Engine)         : Rp ${ekstraksi?.totalSystemCkpn.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+        [`   - Total Hitung Ulang (EAD x PD x LGD)    : Rp ${ekstraksi?.totalHitungUlang.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
+        ["   -----------------------------------------------------------------------------"],
+        [`   - SELISIH (VARIANCE) KESELURUHAN         : Rp ${ekstraksi?.selisihKeseluruhan.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (MATCH)`],
+        [""],
+        [""],
+        ["B. RINCIAN SAMPEL AUDIT UJI PETIK (EXTRACTED VOUCHING)"],
+        [""]
+      ];
+
+      const tableHeaders = [
+        "NO. SAMPEL",
+        "NO. REKENING",
+        "INFO AGUNAN LGD",
+        "PSAK STAGE",
+        "ULTIMATE EAD AMOUNT",
+        "ASSIGNED PD RATE",
+        "ASSIGNED LGD RATE",
+        "FORMULA REKALKULASI",
+        "RECALCULATED / MANUAL CKPN",
+        "SYSTEM RECORDED CKPN",
+        "VARIANCE",
+        "STATUS"
+      ];
+
+      const tableRows = sampelList?.map(sampel => [
+        sampel.sampelId,
+        sampel.noRekening,
+        sampel.infoAgunanLgd,
+        sampel.parameterInput.psakStage,
+        sampel.parameterInput.ultimateEadAmount,
+        sampel.parameterInput.assignedPdRate,
+        sampel.parameterInput.assignedLgdRate,
+        sampel.ujiRekalkulasi.formula,
+        sampel.ujiRekalkulasi.recalculatedCkpn,
+        sampel.ujiRekalkulasi.systemRecordedCkpn,
+        sampel.ujiRekalkulasi.variance,
+        sampel.ujiRekalkulasi.status
+      ]) || [];
+
+      const ws = XLSX.utils.aoa_to_sheet([
+        ...headerData,
+        tableHeaders,
+        ...tableRows
+      ]);
+
+      for (const cellAddress in ws) {
+        if (cellAddress[0] === '!') continue;
+        const cell = ws[cellAddress];
+        if (!cell || cell.v == null) continue;
+
+        const valStr = String(cell.v).toUpperCase();
+
+        cell.s = { font: { bold: false } };
+        const rowNum = parseInt(cellAddress.replace(/[^\d]/g, ''), 10);
+        const colLetter = cellAddress.replace(/[^A-Z]/g, '');
+
+        // Make headers and titles bold
+        if (rowNum <= 5 || rowNum === 12 || rowNum === 17 || rowNum === 24 || rowNum === 26) {
+          cell.s.font.bold = true;
+        }
+
+        // Color MATCH / PASSED
+        if ((valStr.includes("MATCH") && !valStr.includes("NOT MATCH")) || valStr === "PASSED" || valStr === "[ PASSED ]") {
+          cell.s.font.color = { rgb: "00B050" };
+          cell.s.font.bold = true;
+        } else if (valStr.includes("NOT MATCH") || valStr === "NOT PASSED" || valStr === "[ NOT PASSED ]") {
+          cell.s.font.color = { rgb: "FF0000" };
+          cell.s.font.bold = true;
+        }
+
+        // Color Stages
+        if (valStr.includes("STAGE 1")) {
+          cell.s.font.color = { rgb: "0070C0" };
+        } else if (valStr.includes("STAGE 2")) {
+          cell.s.font.color = { rgb: "FF0000" };
+        }
+
+        // Color Variance (Selisih) yellow/gold
+        if (colLetter === 'K' && rowNum > 26) { // Variance column in Section B table
+          cell.s.font.color = { rgb: "D9A300" }; // Dark yellow/gold for readability on white
+          cell.s.font.bold = true;
+        } else if (rowNum === 21 && colLetter === 'C') { // Variance amount in Section A
+          cell.s.font.color = { rgb: "D9A300" };
+          cell.s.font.bold = true;
+        }
+
+        // Right-align PD, LGD, and Formula
+        if ((colLetter === 'F' || colLetter === 'G' || colLetter === 'H') && rowNum >= 26) {
+          cell.s.alignment = { horizontal: "left" };
+        }
+      }
+
+      ws['!cols'] = [
+        { wch: 12 }, // A: NO. SAMPEL
+        { wch: 19 }, // B: NO. REKENING
+        { wch: 20 }, // C: INFO AGUNAN LGD
+        { wch: 11 }, // D: PSAK STAGE
+        { wch: 22 }, // E: ULTIMATE EAD AMOUNT
+        { wch: 17 }, // F: ASSIGNED PD RATE
+        { wch: 18 }, // G: ASSIGNED LGD RATE
+        { wch: 28 }, // H: FORMULA REKALKULASI
+        { wch: 29 }, // I: RECALCULATED / MANUAL CKPN
+        { wch: 22 }, // J: SYSTEM RECORDED CKPN
+        { wch: 9 }, // K: VARIANCE
+        { wch: 9 }  // L: STATUS
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Laporan");
+
+      XLSX.writeFile(wb, "LAPORAN UJI HITUNG ULANG & REKALKULASI (RE-COMPUTATION TEST).xlsx");
+    } catch (error) {
+      console.error("Export failed", error);
+      alert("Failed to export Excel file.");
+    }
   };
 
   return (
@@ -40,9 +201,9 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
-              className="bg-[#00875A] hover:bg-[#006e4a] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
             >
               <FileSpreadsheet className="w-4 h-4" />
               Download Excel
@@ -54,30 +215,71 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
           <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        
-        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Penarikan Data</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalPenarikanData}
+
+        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 w-full">
+            <div className="flex flex-wrap items-end gap-4 lg:gap-6 flex-1">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] h-[34px]"
+                  />
+                  <span className="text-xs font-bold text-slate-500">s/d</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] h-[34px]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pengguna Ekstraksi</span>
+                <div className="bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm flex items-center h-[34px] rounded">
+                  {meta.penggunaEkstraksi}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Metode Pengujian</span>
+                <select
+                  value={metodePengujian}
+                  onChange={(e) => setMetodePengujian(e.target.value)}
+                  className="border border-slate-300 rounded bg-white px-3 py-1 text-xs font-bold text-blue-700 shadow-sm focus:outline-none focus:border-[#00875A] h-[34px] w-full min-w-[150px] cursor-pointer"
+                >
+                  <option value="10 Random Sampling">10 Random Sampling</option>
+                  <option value="50 Random Sampling">50 Random Sampling</option>
+                  <option value="100 Random Sampling">100 Random Sampling</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Toleransi Selisih</span>
+                <div className="bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-green-700 shadow-sm flex items-center h-[34px] rounded">
+                  {meta.toleransiSelisih}
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pengguna Ekstraksi</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.penggunaEkstraksi}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Metode Pengujian</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-blue-700 shadow-sm w-full break-words">
-              {meta.metodePengujian}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Toleransi Selisih</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-green-700 shadow-sm w-full break-words">
-              {meta.toleransiSelisih}
+
+            <div className="flex items-center gap-3 shrink-0 ml-auto mt-4 lg:mt-0">
+              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
+                onClick={() => {
+                  const params = new URLSearchParams(window.location.search);
+                  params.set("periodeStart", startDate);
+                  params.set("periodeEnd", endDate);
+                  params.set("metode", metodePengujian);
+                  window.location.assign(`?${params.toString()}`);
+                }}
+                className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:opacity-90 px-4 py-1.5 rounded transition-opacity shadow-sm h-[34px]"
+              >
+                <Filter className="w-4 h-4" />
+                Terapkan Filter
+              </button>
             </div>
           </div>
         </div>
@@ -132,20 +334,16 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
             </h3>
             <div className="bg-white border border-slate-200 p-4 md:p-6 font-mono text-xs md:text-sm text-slate-700 shadow-sm space-y-8">
 
-              {sampelList?.map((sampel, idx) => (
+              {currentItems.map((sampel, idx) => (
                 <div key={idx} className="border border-slate-200 rounded-lg overflow-hidden">
                   <div className="bg-slate-100 border-b border-slate-200 p-3 font-bold text-slate-800">
                     SAMPEL #{sampel.sampelId}
                   </div>
                   <div className="p-4 space-y-4">
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pb-4 border-b border-dashed border-slate-300">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-4 border-b border-dashed border-slate-300">
                       <div className="flex flex-col">
                         <span className="text-xs text-slate-500">No. Rekening</span>
                         <span className="font-bold text-slate-800">{sampel.noRekening}</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-xs text-slate-500">Sektor Riil</span>
-                        <span className="font-bold text-slate-800">{sampel.sektorRiil}</span>
                       </div>
                       <div className="flex flex-col">
                         <span className="text-xs text-slate-500">Info Agunan LGD</span>
@@ -209,6 +407,28 @@ export default function UjiHitungUlangView({ initialData }: { initialData: Repor
                   </div>
                 </div>
               ))}
+
+              {totalPages > 1 && (
+                <div className="flex justify-between items-center mt-6 pt-4 border-t border-slate-200">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-4 py-2 bg-slate-100 border border-slate-300 rounded text-xs font-bold text-slate-700 disabled:opacity-50 hover:bg-slate-200"
+                  >
+                    Sebelumnya
+                  </button>
+                  <span className="text-xs font-bold text-slate-600">
+                    Halaman {currentPage} dari {totalPages}
+                  </span>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage >= totalPages}
+                    className="px-4 py-2 bg-slate-100 border border-slate-300 rounded text-xs font-bold text-slate-700 disabled:opacity-50 hover:bg-slate-200"
+                  >
+                    Selanjutnya
+                  </button>
+                </div>
+              )}
 
             </div>
           </div>

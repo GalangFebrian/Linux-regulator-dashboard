@@ -24,7 +24,8 @@ export interface MevSampelAuditData {
 export interface ReportUjiMevSyariahData {
   meta?: {
     bankName?: string;
-    tanggalProses?: string;
+    startDate?: string;
+    endDate?: string;
     tanggalCetak?: string;
     targetPengujian?: string;
     validatorSistem?: string;

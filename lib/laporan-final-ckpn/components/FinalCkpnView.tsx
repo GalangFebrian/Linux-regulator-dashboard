@@ -3,6 +3,7 @@
 import React from "react";
 import { ReportFinalCkpnData } from "@/lib/laporan-final-ckpn/types/finalCkpn";
 import { FileSpreadsheet, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -14,6 +15,8 @@ const formatCurrency = (value: number) => {
 };
 
 export default function FinalCkpnView({ initialData }: { initialData: ReportFinalCkpnData }) {
+  const theme = useReportTheme();
+
   const meta = initialData.meta || {};
   const konsolidasi = initialData.konsolidasiData;
 
@@ -131,10 +134,10 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
               disabled={isExporting}
-              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
+              className={`hover:opacity-90 transition-opacity ${isExporting ? 'bg-slate-400' : ''}  px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExporting ? "Downloading..." : "Download Excel"}
@@ -146,7 +149,7 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
           <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        
+
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 lg:gap-6">
@@ -199,14 +202,14 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
             </div>
 
             <div className="flex items-center gap-3 shrink-0 ml-auto">
-              <button
+              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
                 onClick={() => {
                   const params = new URLSearchParams();
                   params.set("periodeStart", startDate);
                   params.set("periodeEnd", endDate);
                   window.location.assign(`?${params.toString()}`);
                 }}
-                className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+                className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm"
               >
                 <Filter className="w-4 h-4" />
                 Terapkan Filter
@@ -253,8 +256,8 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                 ))}
               </div>
 
-              <div className="mt-6 flex flex-col md:flex-row justify-between items-center bg-slate-800 text-white p-4 rounded shadow-sm">
-                <span className="font-bold text-sm md:text-base uppercase tracking-wider">[4] TOTAL CKPN (ECL) WAJIB BENTUK (1+2)</span>
+              <div className="mt-6 flex flex-col md:flex-row justify-between items-center bg-slate-800  p-4 rounded shadow-sm">
+                <span className="font-bold text-sm md:text-base uppercase tracking-wider text-slate-100">[4] TOTAL CKPN (ECL) WAJIB BENTUK (1+2)</span>
                 <span className="font-black text-lg md:text-xl text-yellow-400 mt-2 md:mt-0">{formatCurrency(konsolidasi?.totalCkpnWajibBentuk || 0)}</span>
               </div>
             </div>
@@ -280,9 +283,9 @@ export default function FinalCkpnView({ initialData }: { initialData: ReportFina
                 <button
                   onClick={handleSearch}
                   disabled={isSearching}
-                  className="bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400"
+                  className="bg-[#059669] text-white hover:bg-[#006e4a]  px-4 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400"
                 >
-                  {isSearching ? "Mencari..." : "Cari Data"}
+                  {isSearching ? "Mencari..." : "Cari"}
                 </button>
               </div>
 

@@ -4,8 +4,11 @@ import React, { useState } from "react";
 import { ReportStage2KombinasiData } from "@/lib/laporan-stage2-kombinasi/types/stage2Kombinasi";
 import { FileSpreadsheet, Calendar, Filter } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function Stage2KombinasiView({ initialData }: { initialData: ReportStage2KombinasiData }) {
+  const theme = useReportTheme();
+
   const meta = initialData.meta || {};
   const diagnostik = initialData.diagnostikData;
   const sampelAudit = initialData.sampelAudit;
@@ -93,10 +96,10 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
               disabled={isExporting}
-              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
+              className={`hover:opacity-90 transition-opacity ${isExporting ? 'bg-slate-400' : ''}  px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExporting ? "Mengunduh..." : "Download Excel"}
@@ -108,7 +111,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
           <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        
+
         <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 lg:gap-6">
@@ -159,7 +162,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
             </div>
 
             <div className="flex items-center gap-3 shrink-0 ml-auto">
-              <button
+              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
                 onClick={() => {
                   const params = new URLSearchParams(window.location.search);
                   if (periodeStart) params.set("periodeStart", periodeStart);
@@ -167,7 +170,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                   if (cetakDate) params.set("cetakDate", cetakDate);
                   window.location.assign(`?${params.toString()}`);
                 }}
-                className="text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center gap-2"
+                className="text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm h-[30px] flex items-center gap-2"
               >
                 <Filter className="w-4 h-4" />
                 Terapkan Filter
@@ -268,13 +271,13 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                     <label className="block text-sm text-slate-600 mb-2">
                       Cari No. Rekening
                     </label>
-                    <div className="flex flex-col md:flex-row gap-2">
+                    <div className="flex flex-col md:flex-row gap-2 mb-4">
                       <input
                         type="text"
-                        placeholder="Masukkan No Rekening..."
+                        placeholder="Masukkan Nomor Rekening..."
                         value={searchRekening}
                         onChange={(e) => setSearchRekening(e.target.value)}
-                        className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#00875A]"
+                        className="border border-slate-300 rounded px-3 py-2 text-sm w-full md:w-80 shadow-sm focus:outline-none focus:border-[#00875A]"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleSearchRekening();
                         }}
@@ -282,7 +285,7 @@ export default function Stage2KombinasiView({ initialData }: { initialData: Repo
                       <button
                         onClick={handleSearchRekening}
                         disabled={isSearching}
-                        className="bg-slate-800 hover:bg-slate-900 text-white px-6 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400 whitespace-nowrap"
+                        className="bg-[#059669] text-white hover:bg-[#006e4a]  px-4 py-2 rounded font-bold text-sm transition-colors shadow-sm disabled:bg-slate-400"
                       >
                         {isSearching ? "Mencari..." : "Cari"}
                       </button>

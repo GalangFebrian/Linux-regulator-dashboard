@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import type { ReportLgdFloorDashboardData, LgdFloorDashboardItem } from "@/lib/dashboard-lgd-floor/types/lgdFloorDashboard";
 import { Lock, AlertTriangle, ShieldAlert } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 interface Props {
   initialData: ReportLgdFloorDashboardData;
@@ -55,6 +56,8 @@ const CustomXAxisTick = ({ x, y, payload }: any) => {
 };
 
 export default function LgdFloorDashboardView({ initialData }: Props) {
+  const theme = useReportTheme();
+
   const [data] = useState<LgdFloorDashboardItem[]>(initialData.items || []);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [segmentFilter, setSegmentFilter] = useState<string>("ALL");

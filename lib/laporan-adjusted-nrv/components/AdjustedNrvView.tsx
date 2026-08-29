@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ReportAdjustedNrvData } from "@/lib/laporan-adjusted-nrv/types/adjustedNrv";
 import { FileSpreadsheet, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -14,6 +15,8 @@ const formatCurrency = (value: number) => {
 };
 
 export default function AdjustedNrvView({ initialData }: { initialData: ReportAdjustedNrvData }) {
+  const theme = useReportTheme();
+
   const meta = initialData.meta || {};
   const agregasi = initialData.agregasiData;
   const sampleAudit = initialData.sampleAudit;
@@ -83,10 +86,10 @@ export default function AdjustedNrvView({ initialData }: { initialData: ReportAd
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
               disabled={isExporting}
-              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
+              className={`hover:opacity-90 transition-opacity ${isExporting ? 'bg-slate-400' : ''}  px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExporting ? "Downloading..." : "Download Excel"}
@@ -144,14 +147,14 @@ export default function AdjustedNrvView({ initialData }: { initialData: ReportAd
             </div>
 
             <div className="flex items-center gap-3 shrink-0 ml-auto">
-              <button
+              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
                 onClick={() => {
                   const params = new URLSearchParams();
                   params.set("periodeStart", startDate);
                   params.set("periodeEnd", endDate);
                   window.location.assign(`?${params.toString()}`);
                 }}
-                className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+                className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm"
               >
                 <Filter className="w-3.5 h-3.5" />
                 Terapkan Filter

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LgdProjectionFilterData, WatchlistItem, DonutChartsData, ChartBData, ExecutiveSummaryData } from "@/lib/dashboard-lgd-projection-s1-s2/services/lgdProjectionDb.service";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 const FLAG_MAP: Record<string, string> = {
   "CASH RECOVERY": "CASH+RECOVERY",
@@ -40,6 +41,8 @@ export default function LgdProjectionDashboardView({
   initialChartBData: ChartBData,
   initialExecutiveSummaryData: ExecutiveSummaryData
 }) {
+  const theme = useReportTheme();
+
   const router = useRouter();
   const searchParams = useSearchParams();
 

@@ -2,12 +2,30 @@
 
 import React from "react";
 import { ReportUjiMevSyariahData } from "@/lib/laporan-uji-mev-syariah/types/ujiMevSyariah";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function UjiMevSyariahView({ initialData }: { initialData: ReportUjiMevSyariahData }) {
+  const theme = useReportTheme();
+
   const meta = initialData.meta || {};
   const macroAudit = initialData.macroAuditData;
   const sampelList = initialData.sampelAuditList;
+
+  const [startDate, setStartDate] = React.useState(meta.startDate || "2026-07-01");
+  const [endDate, setEndDate] = React.useState(meta.endDate || "2026-07-31");
+  const [tanggalCetak, setTanggalCetak] = React.useState(meta.tanggalCetak || "2026-08-29");
+
+  React.useEffect(() => {
+    if (meta.startDate) setStartDate(meta.startDate);
+    if (meta.endDate) setEndDate(meta.endDate);
+    if (meta.tanggalCetak) setTanggalCetak(meta.tanggalCetak);
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("periodeStart")) setStartDate(params.get("periodeStart") as string);
+    if (params.get("periodeEnd")) setEndDate(params.get("periodeEnd") as string);
+    if (params.get("tanggalCetak")) setTanggalCetak(params.get("tanggalCetak") as string);
+  }, [meta.startDate, meta.endDate, meta.tanggalCetak]);
 
   const handleExportExcel = async () => {
     alert("Export feature would be integrated here.");
@@ -31,9 +49,9 @@ export default function UjiMevSyariahView({ initialData }: { initialData: Report
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
-              className="bg-[#00875A] hover:bg-[#006e4a] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
             >
               <FileSpreadsheet className="w-4 h-4" />
               Download Excel
@@ -46,29 +64,81 @@ export default function UjiMevSyariahView({ initialData }: { initialData: Report
         </div>
 
         
-        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Proses</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalProses}
+        <div className="mx-4 md:mx-8 mb-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 w-full mb-4">
+            <div className="flex flex-wrap items-end gap-4 lg:gap-6 flex-1">
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Posisi Data</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] h-[34px]"
+                  />
+                  <span className="text-xs font-bold text-slate-500">s/d</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] h-[34px]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={tanggalCetak}
+                    onChange={(e) => setTanggalCetak(e.target.value)}
+                    className="border border-slate-300 rounded bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00875A] h-[34px]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1 hidden lg:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
+                <div className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm flex items-center h-[34px]">
+                  {meta.targetPengujian}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1 hidden lg:flex">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
+                <div className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs font-bold text-green-700 shadow-sm flex items-center h-[34px]">
+                  {meta.validatorSistem}
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-3 shrink-0 ml-auto mt-4 lg:mt-0">
+              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
+                onClick={() => {
+                  const params = new URLSearchParams(window.location.search);
+                  params.set("periodeStart", startDate);
+                  params.set("periodeEnd", endDate);
+                  params.set("tanggalCetak", tanggalCetak);
+                  window.location.assign(`?${params.toString()}`);
+                }}
+                className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:opacity-90 px-4 py-1.5 rounded transition-opacity shadow-sm h-[34px]"
+              >
+                <Filter className="w-4 h-4" />
+                Terapkan Filter
+              </button>
             </div>
           </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tanggal Cetak</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.tanggalCetak}
+          
+          <div className="flex flex-col lg:hidden gap-4 mt-4 pt-4 border-t border-slate-200">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
+              <div className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm flex items-center h-[34px]">
+                {meta.targetPengujian}
+              </div>
             </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Pengujian</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm w-full break-words">
-              {meta.targetPengujian}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
-            <div className="bg-white border border-slate-200 px-3 py-2 text-xs font-bold text-green-700 shadow-sm w-full break-words">
-              {meta.validatorSistem}
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Validator Sistem</span>
+              <div className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs font-bold text-green-700 shadow-sm flex items-center h-[34px]">
+                {meta.validatorSistem}
+              </div>
             </div>
           </div>
         </div>

@@ -3,8 +3,11 @@
 import React, { useState, useMemo } from "react";
 import { ReportLgdFloorValidationData } from "@/lib/laporan-lgd-floor-validation/types/lgdFloorValidation";
 import { FileSpreadsheet, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function LgdFloorValidationView({ initialData }: { initialData: ReportLgdFloorValidationData }) {
+  const theme = useReportTheme();
+
   const [data] = useState(initialData.data || []);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -94,10 +97,10 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
           </h2>
         </div>
         <div className="absolute top-8 right-8">
-          <button
+          <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
             onClick={handleExportExcel}
             disabled={isExporting}
-            className="bg-[#00966C] hover:bg-[#007a57] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-70 flex items-center gap-2"
+            className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-70 flex items-center gap-2"
           >
             {isExporting ? (
               <>
@@ -167,19 +170,9 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
             </select>
           </div>
 
-          <div className="flex flex-col gap-1 hidden md:flex">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pencarian</span>
-            <input
-              type="text"
-              placeholder="Cari CIF / No Fasilitas..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="border border-slate-300 rounded bg-white px-4 py-1.5 text-xs font-bold text-slate-800 shadow-sm focus:outline-none focus:border-[#00966C] min-w-[200px]"
-            />
-          </div>
         </div>
         <div>
-          <button
+          <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
             onClick={() => {
               const params = new URLSearchParams();
               params.set("periodeStart", startDate);
@@ -189,7 +182,7 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
               params.set("search", searchQuery);
               window.location.assign(`?${params.toString()}`);
             }}
-            className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+            className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm"
           >
             <Filter className="w-3.5 h-3.5" />
             Terapkan Filter
@@ -205,7 +198,7 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
           </h3>
         </div>
 
-        <div className="flex items-center justify-between pb-4 bg-white">
+        <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 bg-white gap-4">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
             <select
@@ -220,6 +213,40 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
               <option value={50}>50</option>
               <option value={100}>100</option>
             </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              placeholder="Cari CIF / No Fasilitas..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="border border-slate-300 rounded px-3 py-1.5 text-xs w-full md:w-64 shadow-sm focus:outline-none focus:border-[#00875A]"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const params = new URLSearchParams(window.location.search);
+                  params.set("periodeStart", startDate);
+                  params.set("periodeEnd", endDate);
+                  if (selectedAkad !== "ALL") params.set("akad", selectedAkad); else params.delete("akad");
+                  if (selectedStatus !== "ALL") params.set("status", selectedStatus); else params.delete("status");
+                  if (searchQuery) params.set("search", searchQuery); else params.delete("search");
+                  window.location.assign(`?${params.toString()}`);
+                }
+              }}
+            />
+            <button
+              onClick={() => {
+                const params = new URLSearchParams(window.location.search);
+                params.set("periodeStart", startDate);
+                params.set("periodeEnd", endDate);
+                if (selectedAkad !== "ALL") params.set("akad", selectedAkad); else params.delete("akad");
+                if (selectedStatus !== "ALL") params.set("status", selectedStatus); else params.delete("status");
+                if (searchQuery) params.set("search", searchQuery); else params.delete("search");
+                window.location.assign(`?${params.toString()}`);
+              }}
+              className="bg-[#059669] text-white hover:bg-[#006e4a]  px-4 py-1.5 rounded font-bold text-xs transition-colors shadow-sm whitespace-nowrap"
+            >
+              Cari
+            </button>
           </div>
         </div>
 
@@ -259,7 +286,7 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
                       <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.floorLimit)}</td>
                       <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.lgdFinal)}</td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-1 rounded shadow-sm ${isFloored ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-1 rounded shadow-sm text-white ${isFloored ? 'bg-red-600 ' : 'bg-emerald-600 '
                           }`}>
                           {isFloored ? 'FLOORED' : 'PASS'}
                         </span>

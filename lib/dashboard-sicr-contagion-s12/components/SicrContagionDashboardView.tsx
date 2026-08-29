@@ -3,12 +3,15 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SicrContagionData } from "@/lib/dashboard-sicr-contagion-s12/services/sicrContagionDb.service";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function SicrContagionDashboardView({
   initialData,
 }: {
   initialData: SicrContagionData;
 }) {
+  const theme = useReportTheme();
+
   const router = useRouter();
   const searchParams = useSearchParams();
 

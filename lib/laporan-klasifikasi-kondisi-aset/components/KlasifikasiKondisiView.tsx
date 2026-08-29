@@ -4,8 +4,11 @@ import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ReportKlasifikasiKondisiData } from "@/lib/laporan-klasifikasi-kondisi-aset/types/klasifikasiKondisi";
 import { FileSpreadsheet, Filter } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function KlasifikasiKondisiView({ initialData }: { initialData: ReportKlasifikasiKondisiData }) {
+  const theme = useReportTheme();
+
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -89,10 +92,10 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
               disabled={isExporting}
-              className={`${isExporting ? 'bg-slate-400' : 'bg-[#00875A] hover:bg-[#006e4a]'} text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
+              className={`hover:opacity-90 transition-opacity ${isExporting ? 'bg-slate-400' : ''}  px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExporting ? "Downloading..." : "Download Excel"}
@@ -150,9 +153,9 @@ export default function KlasifikasiKondisiView({ initialData }: { initialData: R
             </div>
 
             <div className="flex items-center gap-3 shrink-0 ml-auto">
-              <button
+              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
                 onClick={handleFilter}
-                className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+                className="hover:opacity-90 transition-opacity flex items-center gap-2 text-xs font-bold hover: px-4 py-1.5 rounded transition-colors shadow-sm"
               >
                 <Filter className="w-3.5 h-3.5" />
                 Terapkan Filter

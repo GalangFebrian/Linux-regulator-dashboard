@@ -9,8 +9,13 @@ export const metadata = {
   description: "Laporan Uji MEV & Discounting Syariah (Forward-Looking Test)",
 };
 
-export default async function LaporanUjiMevSyariahPage() {
-  const data = await getLaporanUjiMevSyariahFromDB();
+export default async function LaporanUjiMevSyariahPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const resolvedParams = await searchParams;
+  const periodeStart = typeof resolvedParams.periodeStart === 'string' ? resolvedParams.periodeStart : undefined;
+  const periodeEnd = typeof resolvedParams.periodeEnd === 'string' ? resolvedParams.periodeEnd : undefined;
+  const tanggalCetak = typeof resolvedParams.tanggalCetak === 'string' ? resolvedParams.tanggalCetak : undefined;
+
+  const data = await getLaporanUjiMevSyariahFromDB(periodeStart, periodeEnd, tanggalCetak);
 
   return (
     <main className="min-h-screen bg-gray-100">

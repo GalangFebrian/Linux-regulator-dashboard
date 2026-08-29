@@ -4,8 +4,11 @@ import React from "react";
 import { ReportObservasi12BulanData } from "@/lib/laporan-observasi-12-bulan/types/observasi12Bulan";
 import { FileSpreadsheet, Calendar } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function Observasi12BulanView({ initialData }: { initialData: ReportObservasi12BulanData }) {
+  const theme = useReportTheme();
+
   const router = useRouter();
   const meta = initialData.meta || {};
   const populasi = initialData.populasiData;
@@ -36,9 +39,9 @@ export default function Observasi12BulanView({ initialData }: { initialData: Rep
           </div>
 
           <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
-              className="bg-[#00875A] hover:bg-[#006e4a] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
             >
               <FileSpreadsheet className="w-4 h-4" />
               Download Excel

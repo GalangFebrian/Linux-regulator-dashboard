@@ -2,8 +2,11 @@
 
 import React, { useState, useMemo } from "react";
 import { Filter, FileSpreadsheet } from "lucide-react";
+import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 export default function HaircutAgunanView({ initialData, initialSegmen, initialAgunan }: { initialData: any, initialSegmen?: string, initialAgunan?: string }) {
+  const theme = useReportTheme();
+
   const [data] = useState<any[]>(initialData.data || []);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -79,10 +82,10 @@ export default function HaircutAgunanView({ initialData, initialSegmen, initialA
             </h2>
           </div>
           <div className="absolute top-8 right-8">
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
               onClick={handleExportExcel}
               disabled={isExporting}
-              className="bg-[#00966C] hover:bg-[#007a57] text-white px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
             >
               {isExporting ? (
                 <>Mengunduh...</>
@@ -134,14 +137,14 @@ export default function HaircutAgunanView({ initialData, initialSegmen, initialA
 
           </div>
           <div>
-            <button
+            <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
               onClick={() => {
                 const params = new URLSearchParams();
                 if (selectedSegmen !== "ALL") params.set("segmen", selectedSegmen);
                 if (selectedAgunan !== "ALL") params.set("agunan", selectedAgunan);
                 window.location.assign(`?${params.toString()}`);
               }}
-              className="flex items-center gap-2 text-xs font-bold bg-[#00875A] hover:bg-[#006e4a] text-white px-4 py-1.5 rounded transition-colors shadow-sm"
+              className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm"
             >
               <Filter className="w-3.5 h-3.5" />
               Terapkan Filter

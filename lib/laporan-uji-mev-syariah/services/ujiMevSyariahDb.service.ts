@@ -1,23 +1,53 @@
 import { getPool } from "@/lib/db";
 import { ReportUjiMevSyariahData } from "@/lib/laporan-uji-mev-syariah/types/ujiMevSyariah";
 
-export async function getLaporanUjiMevSyariahFromDB(): Promise<ReportUjiMevSyariahData> {
+export async function getLaporanUjiMevSyariahFromDB(
+  periodeStart?: string,
+  periodeEnd?: string,
+  tanggalCetak?: string
+): Promise<ReportUjiMevSyariahData> {
   let bankName = "PT BANK SYARIAH XYZ";
+  let finalPeriodeStart = periodeStart;
+  let finalPeriodeEnd = periodeEnd;
+  let finalTanggalCetak = tanggalCetak;
+
   try {
     const pool = await getPool();
     const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
     if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
       bankName = qBank.recordset[0].KETERANGAN;
     }
+
+    if (!finalPeriodeStart || !finalPeriodeEnd) {
+      try {
+        const defaultDateQuery = await pool.request().query(`select FORMAT(EOMONTH(DATEADD(m,-1,DateNow)), 'yyyy-MM-dd') as DateNow from Ref_CurrentDate`);
+        if (defaultDateQuery.recordset.length > 0 && defaultDateQuery.recordset[0].DateNow) {
+          const dbDate = defaultDateQuery.recordset[0].DateNow;
+          if (!finalPeriodeStart) finalPeriodeStart = dbDate;
+          if (!finalPeriodeEnd) finalPeriodeEnd = dbDate;
+        }
+      } catch (err) {
+        console.error("Failed to fetch default date", err);
+      }
+    }
   } catch (error) {
-    console.error("Failed to fetch bank name, using default", error);
+    console.error("Failed to connect to DB or fetch bank name", error);
+  }
+
+  if (!finalPeriodeStart) finalPeriodeStart = "2026-07-31";
+  if (!finalPeriodeEnd) finalPeriodeEnd = "2026-07-31";
+  
+  if (!finalTanggalCetak) {
+    const now = new Date();
+    finalTanggalCetak = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
   return {
     meta: {
       bankName: bankName,
-      tanggalProses: "31 Juli 2026",
-      tanggalCetak: "07 Agustus 2026",
+      startDate: finalPeriodeStart,
+      endDate: finalPeriodeEnd,
+      tanggalCetak: finalTanggalCetak,
       targetPengujian: "Sharia Parameter Compliance & Real-Sector Alignment",
       validatorSistem: "Riba Parameter Blacklist Scanner",
       wormSignature: "mev-sharia-20260731-sektor12-halal12-riba0-ok",
