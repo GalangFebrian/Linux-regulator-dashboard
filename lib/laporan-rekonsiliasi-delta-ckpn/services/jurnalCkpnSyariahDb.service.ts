@@ -115,6 +115,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
       No_Fasilitas
       ,CIF
       ,Jenis_Akad
+      ,Stage
       ,EAD_Netto
       ,Target_ECL
       ,Saldo_CKPN
@@ -122,7 +123,6 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
       ,Aksi_Akuntansi as Aksi_Akunt
       ,COA_Debet
       ,COA_Kredit
-      ,Narasi_Jurnal
       ,PeriodeLaporan
       FROM Report_Detail_AuditTrail_COA
       where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
@@ -162,6 +162,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
       noFasilitas: row.No_Fasilitas || "Unknown",
       cif: row.CIF || "",
       jenisAkad: row.Jenis_Akad || "N/A",
+      stage: row.Stage || "",
       valuta: row.Valuta || "IDR",
       eadNetto: Number(row.EAD_Netto) || 0,
       targetEcl: Number(row.Target_ECL) || 0,
@@ -182,6 +183,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 	    ,SUM(Target_ECL) as sumTargetEcl
 	    ,SUM(Saldo_CKPN) as sumSaldoCkpn
 	    ,SUM(Delta) as sumDelta
+		  ,Aksi_Akuntansi
       FROM Report_Detail_AuditTrail_COA
       where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
   `;
@@ -197,7 +199,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
     query3 += ` and (No_Fasilitas like @search or CIF like @search) `;
   }
 
-  query3 += ` GROUP BY Jenis_Akad `;
+  query3 += ` GROUP BY Jenis_Akad, Aksi_Akuntansi `;
 
   const q3 = await pool.request()
     .input('valuta', valuta)
@@ -210,6 +212,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 
   const subtotalsByAkad: SubtotalAkadItem[] = q3.recordset.map((row) => ({
     jenisAkad: row.Jenis_Akad || "N/A",
+    aksiAkuntansi: row.Aksi_Akuntansi || "-",
     sumEadNetto: Number(row.sumEadNetto) || 0,
     sumTargetEcl: Number(row.sumTargetEcl) || 0,
     sumSaldoCkpn: Number(row.sumSaldoCkpn) || 0,

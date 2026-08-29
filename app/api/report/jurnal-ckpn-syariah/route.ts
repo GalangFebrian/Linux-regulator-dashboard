@@ -205,23 +205,25 @@ export async function GET(req: Request) {
   sectionTitle2.font = { italic: true };
 
   const headers_det = [
-    "No_Fasilitas", "CIF", "Jenis Akad", "EAD Netto (Pur)", "Target ECL (A)", "Saldo CKPN (B)", "Delta (A-B)",
-    "Aksi Akunt", "COA Debet (Mapped)", "COA Kredit (Mapped)", "Narasi Jurnal (Dinamis)"
+    "No_Fasilitas", "CIF", "Jenis Akad", "Stage", "EAD Netto (Pur)", "Target ECL (A)", "Saldo CKPN (B)", "Delta (A-B)",
+    "Aksi Akunt", "COA Debet (Mapped)", "COA Kredit (Mapped)"
   ];
 
   let currRow2 = 5;
 
-  const akadGroups = Array.from(new Set(data.detailAuditTrail.map((d) => d.jenisAkad)));
+  const groups: { akad: string; aksi: string; items: typeof data.detailAuditTrail }[] = [];
+  data.detailAuditTrail.forEach((item) => {
+    const group = groups.find(g => g.akad === item.jenisAkad && g.aksi === item.aksiAkuntansi);
+    if (group) {
+      group.items.push(item);
+    } else {
+      groups.push({ akad: item.jenisAkad, aksi: item.aksiAkuntansi, items: [item] });
+    }
+  });
 
-  akadGroups.forEach((akad) => {
-    // 1. Group Header (pengganti Segmen)
-    ws2.mergeCells(currRow2, 1, currRow2, 11);
-    const groupHeaderCell = ws2.getCell(currRow2, 1);
-    groupHeaderCell.value = `SEGMEN: ${akad.toUpperCase()}`;
-    groupHeaderCell.font = { bold: true };
-    groupHeaderCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR_SUBHEADER_BG } };
-    groupHeaderCell.border = { top: { style: "thin" }, bottom: { style: "thin" } };
-    currRow2++;
+  groups.forEach((group) => {
+    const { akad, aksi, items } = group;
+
 
     // 2. Table Headers
     const hRow = ws2.getRow(currRow2);
@@ -237,7 +239,7 @@ export async function GET(req: Request) {
     currRow2++;
 
     // 3. Table Data
-    const facilities = data.detailAuditTrail.filter((d) => d.jenisAkad === akad);
+    const facilities = items;
 
     // Urutkan
     facilities.sort((a, b) => b.delta - a.delta);
@@ -251,6 +253,7 @@ export async function GET(req: Request) {
         item.noFasilitas,
         item.cif,
         item.jenisAkad,
+        item.stage,
         item.eadNetto,
         item.targetEcl,
         item.saldoCkpn,
@@ -258,7 +261,6 @@ export async function GET(req: Request) {
         aksiStr,
         item.coaDebet,
         item.coaKredit,
-        item.narasiJurnal,
       ];
 
       row.eachCell((cell) => {
@@ -272,21 +274,25 @@ export async function GET(req: Request) {
       akadCell.font = { bold: true };
       akadCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
 
+      // Aksi Akunt Format
+      const aksiCell = row.getCell(9);
+      aksiCell.alignment = { horizontal: "center", vertical: "middle" };
+
       // Delta Format
-      const deltaCell = row.getCell(7);
+      const deltaCell = row.getCell(8);
       deltaCell.numFmt = "#,##0.00";
       deltaCell.alignment = { horizontal: "right" };
 
       // EAD, Target ECL, Saldo Format
-      [4, 5, 6].forEach((colIdx) => {
+      [5, 6, 7].forEach((colIdx) => {
         const cell = row.getCell(colIdx);
         cell.numFmt = "#,##0.00";
         cell.alignment = { horizontal: "right" };
       });
 
       // COA Handling (Error or No Change)
-      const coaD = row.getCell(9);
-      const coaK = row.getCell(10);
+      const coaD = row.getCell(10);
+      const coaK = row.getCell(11);
       coaD.alignment = { horizontal: "center" };
       coaK.alignment = { horizontal: "center" };
 
@@ -309,55 +315,55 @@ export async function GET(req: Request) {
 
     // 4. Subtotal Segmen
     const subtotalRow = ws2.getRow(currRow2);
-    ws2.mergeCells(currRow2, 1, currRow2, 3);
+    ws2.mergeCells(currRow2, 1, currRow2, 4);
     const subTitleCell = subtotalRow.getCell(1);
     subTitleCell.value = `SUBTOTAL ${akad}`;
     subTitleCell.font = { bold: true };
     subTitleCell.border = { top: { style: "thin" }, bottom: { style: "thin" } };
 
-    // Set borders for all cells in subtotal row
+    // Set borders and background color for all cells in subtotal row
     for (let i = 1; i <= 11; i++) {
       subtotalRow.getCell(i).border = {
         top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" },
       };
+      subtotalRow.getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } }; // Yellow background
     }
 
-    const sub = data.subtotalsByAkad.find((s) => s.jenisAkad === akad);
+    const sub = data.subtotalsByAkad.find((s) => s.jenisAkad === akad && s.aksiAkuntansi === aksi);
 
     // EAD Netto Subtotal
-    const subEadCell = subtotalRow.getCell(4);
+    const subEadCell = subtotalRow.getCell(5);
     subEadCell.value = sub?.sumEadNetto || 0;
     subEadCell.font = { bold: true };
     subEadCell.numFmt = "#,##0.00";
     subEadCell.alignment = { horizontal: "right" };
 
     // Target ECL Subtotal
-    const subTargetEclCell = subtotalRow.getCell(5);
+    const subTargetEclCell = subtotalRow.getCell(6);
     subTargetEclCell.value = sub?.sumTargetEcl || 0;
     subTargetEclCell.font = { bold: true };
     subTargetEclCell.numFmt = "#,##0.00";
     subTargetEclCell.alignment = { horizontal: "right" };
 
     // Saldo CKPN Subtotal
-    const subSaldoCkpnCell = subtotalRow.getCell(6);
+    const subSaldoCkpnCell = subtotalRow.getCell(7);
     subSaldoCkpnCell.value = sub?.sumSaldoCkpn || 0;
     subSaldoCkpnCell.font = { bold: true };
     subSaldoCkpnCell.numFmt = "#,##0.00";
     subSaldoCkpnCell.alignment = { horizontal: "right" };
 
     // Delta Subtotal
-    const subtotalDeltaCell = subtotalRow.getCell(7);
+    const subtotalDeltaCell = subtotalRow.getCell(8);
     subtotalDeltaCell.value = sub?.sumDelta || 0;
     subtotalDeltaCell.font = { bold: true };
     subtotalDeltaCell.numFmt = "#,##0.00";
     subtotalDeltaCell.alignment = { horizontal: "right" };
-    subtotalDeltaCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR_DELTA_BG } };
 
-    // Aksi Akunt Mix
-    const subAksiCell = subtotalRow.getCell(8);
-    subAksiCell.value = "[Mix]";
+    // Aksi Akunt Subtotal
+    const subAksiCell = subtotalRow.getCell(9);
+    subAksiCell.value = aksi;
+    subAksiCell.alignment = { horizontal: "center", vertical: "middle" };
     subAksiCell.font = { bold: true };
-    subAksiCell.alignment = { horizontal: "center" };
 
     currRow2 += 2; // Spasi antar grup
   });
@@ -383,6 +389,7 @@ export async function GET(req: Request) {
     { width: 15 }, // Fasilitas
     { width: 15 }, // CIF
     { width: 15 }, // Akad
+    { width: 10 }, // Stage
     { width: 20 }, // EAD Netto
     { width: 18 }, // Target ECL
     { width: 18 }, // Saldo CKPN
@@ -390,7 +397,6 @@ export async function GET(req: Request) {
     { width: 15 }, // Aksi
     { width: 20 }, // COA D
     { width: 20 }, // COA K
-    { width: 30 }, // Narasi
   ];
 
   // Write Buffer

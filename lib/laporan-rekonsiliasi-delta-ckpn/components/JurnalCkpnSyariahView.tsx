@@ -245,17 +245,23 @@ export default function JurnalCkpnSyariahView({
                     </tr>
                   </thead>
                   <tbody className="bg-white">
-                    {paginatedRingkasan.map((item, idx) => (
-                      <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
-                        <td className="px-4 py-3 border-r border-slate-200 font-medium">{item.jenisAkad}</td>
-                        <td className="px-4 py-3 border-r border-slate-200">
-                          {item.aksiAkuntansi}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200">{formatRupiah(item.totalDelta)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700">{item.coaDebet}</td>
-                        <td className="px-4 py-3 font-mono text-slate-700">{item.coaKredit}</td>
+                    {paginatedRingkasan.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-4 text-center text-slate-500 italic border-b border-slate-200">Data tidak tersedia</td>
                       </tr>
-                    ))}
+                    ) : (
+                      paginatedRingkasan.map((item, idx) => (
+                        <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                          <td className="px-4 py-3 border-r border-slate-200 font-medium">{item.jenisAkad}</td>
+                          <td className="px-4 py-3 border-r border-slate-200">
+                            {item.aksiAkuntansi}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200">{formatRupiah(item.totalDelta)}</td>
+                          <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700">{item.coaDebet}</td>
+                          <td className="px-4 py-3 font-mono text-slate-700">{item.coaKredit}</td>
+                        </tr>
+                      ))
+                    )}
                     <tr className="bg-[#F8F9FA] border-y-2 border-[#00966C] font-bold text-slate-800">
                       <td colSpan={2} className="px-4 py-3 border-r border-slate-200">TOTAL BANK</td>
                       <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-slate-200 bg-[#FFF2CC]">{formatRupiah(initialData.summaryCards?.netDelta || 0)}</td>
@@ -355,58 +361,73 @@ export default function JurnalCkpnSyariahView({
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">No_Fasilitas</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">CIF</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Jenis Akad</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-center">Stage</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">EAD Netto (Pur)</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Target ECL (A)</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Saldo CKPN (B)</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Delta (A-B)</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-center">Aksi Akunt</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">COA Debet (Mapped)</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">COA Kredit (Mapped)</th>
-                      <th className="px-4 py-3 font-bold uppercase text-xs tracking-wider">Narasi Jurnal (Dinamis)</th>
+                      <th className="px-4 py-3 font-bold uppercase text-xs tracking-wider">COA Kredit (Mapped)</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white">
                     {(() => {
-                      const groups: { akad: string; items: typeof paginatedDetail }[] = [];
+                      if (paginatedDetail.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={11} className="px-4 py-4 text-center text-slate-500 italic border-b border-slate-200">Data tidak tersedia</td>
+                          </tr>
+                        );
+                      }
+
+                      const groups: { akad: string; aksi: string; items: typeof paginatedDetail }[] = [];
                       paginatedDetail.forEach(item => {
-                        const group = groups.find(g => g.akad === item.jenisAkad);
+                        const group = groups.find(g => g.akad === item.jenisAkad && g.aksi === item.aksiAkuntansi);
                         if (group) {
                           group.items.push(item);
                         } else {
-                          groups.push({ akad: item.jenisAkad, items: [item] });
+                          groups.push({ akad: item.jenisAkad, aksi: item.aksiAkuntansi, items: [item] });
                         }
                       });
 
                       return groups.map((group) => {
-                        const { akad, items } = group;
-                        const subtotal = initialData.subtotalsByAkad?.find(s => s.jenisAkad === akad);
+                        const { akad, aksi, items } = group;
+                        const subtotal = initialData.subtotalsByAkad?.find(s => s.jenisAkad === akad && s.aksiAkuntansi === aksi);
                         return (
-                          <React.Fragment key={akad}>
+                          <React.Fragment key={`${akad}-${aksi}`}>
                             {items.map((item, idx) => (
-                              <tr key={`${akad}-${idx}`} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                              <tr key={`${akad}-${aksi}-${idx}`} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
                                 <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-900">{item.noFasilitas}</td>
                                 <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-700">{item.cif}</td>
                                 <td className="px-4 py-3 border-r border-slate-200 font-bold text-slate-800 bg-[#F3F4F6]">{item.jenisAkad}</td>
+                                <td className="px-4 py-3 border-r border-slate-200 font-bold text-slate-700 text-center">{item.stage || "-"}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatRupiah(item.eadNetto)}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatRupiah(item.targetEcl)}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatRupiah(item.saldoCkpn)}</td>
                                 <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 border-r border-slate-200">{formatRupiah(item.delta)}</td>
-                                <td className="px-4 py-3 text-center border-r border-slate-200">
-                                  {item.aksiAkuntansi}
+                                <td className="px-4 py-3 text-center border-r border-slate-200 font-mono text-xs">
+                                  <span className={`inline-block px-2 py-1 rounded ${item.aksiAkuntansi === 'REVERSAL (PULIH)' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'}`}>
+                                    {item.aksiAkuntansi}
+                                  </span>
                                 </td>
-                                <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700 text-center">{item.coaDebet}</td>
-                                <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-700 text-center">{item.coaKredit}</td>
-                                <td className="px-4 py-3 text-slate-600">{item.narasiJurnal}</td>
+                                <td className="px-4 py-3 border-r border-slate-200 font-mono text-slate-800 font-bold text-center">{item.coaDebet}</td>
+                                <td className="px-4 py-3 font-mono text-slate-800 font-bold text-center">{item.coaKredit}</td>
                               </tr>
                             ))}
                             {subtotal && (
                               <tr className="bg-[#FFF2CC] border-y-2 border-[#FFC000] font-bold text-slate-800">
-                                <td colSpan={3} className="px-4 py-3 border-r border-[#FFC000] uppercase text-right">SUBTOTAL {akad}</td>
+                                <td colSpan={4} className="px-4 py-3 border-r border-[#FFC000] uppercase text-right">SUBTOTAL {akad}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumEadNetto)}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumTargetEcl)}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumSaldoCkpn)}</td>
                                 <td className="px-4 py-3 text-right font-mono text-slate-900 border-r border-[#FFC000]">{formatRupiah(subtotal.sumDelta)}</td>
-                                <td colSpan={4} className="px-4 py-3"></td>
+                                <td className="px-4 py-3 text-center border-r border-[#FFC000] font-mono text-xs">
+                                  <span className={`inline-block px-2 py-1 rounded ${subtotal.aksiAkuntansi === 'REVERSAL (PULIH)' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'}`}>
+                                    {subtotal.aksiAkuntansi}
+                                  </span>
+                                </td>
+                                <td colSpan={2} className="bg-[#FFF2CC]"></td>
                               </tr>
                             )}
                           </React.Fragment>

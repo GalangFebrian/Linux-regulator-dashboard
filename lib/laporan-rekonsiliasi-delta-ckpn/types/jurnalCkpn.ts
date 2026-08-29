@@ -18,6 +18,7 @@ export interface JurnalCkpnItem {
   noFasilitas: string;
   cif: string;
   jenisAkad: string;
+  stage?: string | number;
   valuta: string;
   eadNetto: number;
   targetEcl: number;
@@ -43,6 +44,7 @@ export interface DetailAuditTrailItem extends JurnalCkpnItem {}
 
 export interface SubtotalAkadItem {
   jenisAkad: string;
+  aksiAkuntansi: string;
   sumEadNetto: number;
   sumTargetEcl: number;
   sumSaldoCkpn: number;

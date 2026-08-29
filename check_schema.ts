@@ -1,1 +1,0 @@
-const { getPool } = require('./lib/db'); // wait, the project uses typescript. I'll use ts-node or run it via next script if possible. Let me just write a standalone ts script and run it with npx ts-node.
