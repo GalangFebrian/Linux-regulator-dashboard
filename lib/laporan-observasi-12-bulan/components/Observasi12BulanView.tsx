@@ -4,10 +4,25 @@ import React from "react";
 import { ReportObservasi12BulanData } from "@/lib/laporan-observasi-12-bulan/types/observasi12Bulan";
 import { FileSpreadsheet, Calendar } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
-export default function Observasi12BulanView({ initialData }: { initialData: ReportObservasi12BulanData }) {
-  const theme = useReportTheme();
+
+export interface DashboardTheme {
+  id?: number;
+  theme_name?: string;
+  is_active?: boolean;
+  color_bg_header?: string;
+  color_text_primary?: string;
+  color_text_muted?: string;
+  color_bg_box?: string;
+  color_border?: string;
+  color_accent?: string;
+  updated_at?: string;
+  color_btn_dwnld?: string;
+  color_btn_fltr_reprt?: string;
+}
+
+export default function Observasi12BulanView({ initialData , initialTheme }: { initialData: ReportObservasi12BulanData, initialTheme?: DashboardTheme | null }) {
+  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const router = useRouter();
   const meta = initialData.meta || {};

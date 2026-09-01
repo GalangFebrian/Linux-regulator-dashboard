@@ -3,10 +3,25 @@
 import React, { useState, useMemo } from "react";
 import { ReportLgdFloorValidationData } from "@/lib/laporan-lgd-floor-validation/types/lgdFloorValidation";
 import { FileSpreadsheet, Filter } from "lucide-react";
-import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
-export default function LgdFloorValidationView({ initialData }: { initialData: ReportLgdFloorValidationData }) {
-  const theme = useReportTheme();
+
+export interface DashboardTheme {
+  id?: number;
+  theme_name?: string;
+  is_active?: boolean;
+  color_bg_header?: string;
+  color_text_primary?: string;
+  color_text_muted?: string;
+  color_bg_box?: string;
+  color_border?: string;
+  color_accent?: string;
+  updated_at?: string;
+  color_btn_dwnld?: string;
+  color_btn_fltr_reprt?: string;
+}
+
+export default function LgdFloorValidationView({ initialData , initialTheme }: { initialData: ReportLgdFloorValidationData, initialTheme?: DashboardTheme | null }) {
+  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const [data] = useState(initialData.data || []);
   const [currentPage, setCurrentPage] = useState(1);
@@ -96,25 +111,7 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
             REPORT AUDIT: LGD FLOOR VALIDATION REPORT (ANTI-NEGATIVE LGD)
           </h2>
         </div>
-        <div className="absolute top-8 right-8">
-          <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
-            onClick={handleExportExcel}
-            disabled={isExporting}
-            className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-70 flex items-center gap-2"
-          >
-            {isExporting ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                Mengunduh...
-              </>
-            ) : (
-              <>
-                <FileSpreadsheet className="w-4 h-4" />
-                Download Excel
-              </>
-            )}
-          </button>
-        </div>
+        
       </div>
 
       <div className="px-4 md:px-8">
@@ -171,9 +168,10 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
           </div>
 
         </div>
-        <div>
-          <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
-            onClick={() => {
+        <div className="flex flex-wrap items-center gap-2 mt-4 md:mt-0">
+            <button
+              style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
+              onClick={() => {
               const params = new URLSearchParams();
               params.set("periodeStart", startDate);
               params.set("periodeEnd", endDate);
@@ -182,12 +180,29 @@ export default function LgdFloorValidationView({ initialData }: { initialData: R
               params.set("search", searchQuery);
               window.location.assign(`?${params.toString()}`);
             }}
-            className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:bg-[#006e4a]  px-4 py-1.5 rounded transition-colors shadow-sm"
+              className="flex items-center gap-2 text-xs font-bold hover:opacity-90 px-5 py-2.5 rounded transition-colors shadow-sm"
+            >
+              <Filter className="w-4 h-4" />
+              Terapkan Filter
+            </button>
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
+            onClick={handleExportExcel}
+            disabled={isExporting}
+            className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm disabled:opacity-70 flex items-center gap-2"
           >
-            <Filter className="w-3.5 h-3.5" />
-            Terapkan Filter
+            {isExporting ? (
+              <>
+                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                Mengunduh...
+              </>
+            ) : (
+              <>
+                <FileSpreadsheet className="w-4 h-4" />
+                Download Excel
+              </>
+            )}
           </button>
-        </div>
+          </div>
       </div>
 
         {/* Table Section */}

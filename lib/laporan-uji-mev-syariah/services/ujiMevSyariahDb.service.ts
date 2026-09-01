@@ -88,3 +88,20 @@ export async function getLaporanUjiMevSyariahFromDB(
     catatanDps: "Model arsitektur PSAK 413 ini telah lulus uji kemurnian syariah secara absolut. Sistem tidak merespons perubahan suku bunga acuan bank sentral, melainkan menyesuaikan beban risiko CKPN bank secara presisi dengan kondisi fisik dan fluktuasi komoditas pada masing-masing sektor riil di lapangan.",
   };
 }
+
+
+export async function getThemeFromDB() {
+  try {
+    const pool = await getPool();
+    const query = `
+      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+    `;
+    const result = await pool.request().query(query);
+    if (result.recordset && result.recordset.length > 0) {
+      return result.recordset[0];
+    }
+  } catch (error) {
+    console.error("Failed to fetch theme", error);
+  }
+  return null;
+}

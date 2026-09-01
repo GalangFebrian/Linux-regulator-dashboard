@@ -1,6 +1,6 @@
 import React from "react";
 import Stage2KombinasiView from "@/lib/laporan-stage2-kombinasi/components/Stage2KombinasiView";
-import { getLaporanStage2KombinasiFromDB } from "@/lib/laporan-stage2-kombinasi/services/stage2KombinasiDb.service";
+import { getLaporanStage2KombinasiFromDB, getThemeFromDB } from "@/lib/laporan-stage2-kombinasi/services/stage2KombinasiDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +21,12 @@ export default async function LaporanStage2KombinasiPage({
     resolvedParams.cetakDate,
     resolvedParams.noRekening
   );
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <Stage2KombinasiView initialData={data} />
+      <Stage2KombinasiView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

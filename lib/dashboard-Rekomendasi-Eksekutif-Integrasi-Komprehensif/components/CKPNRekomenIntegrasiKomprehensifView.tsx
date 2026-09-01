@@ -8,7 +8,6 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, Legend
 } from 'recharts';
 import { Filter, Search } from "lucide-react";
-import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -50,8 +49,24 @@ const CustomScatterTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-export default function CKPNRekomenIntegrasiKomprehensifView({ initialData }: { initialData: DashboardCKPNRekomenIntegrasiKomprehensifData }) {
-  const theme = useReportTheme();
+
+export interface DashboardTheme {
+  id?: number;
+  theme_name?: string;
+  is_active?: boolean;
+  color_bg_header?: string;
+  color_text_primary?: string;
+  color_text_muted?: string;
+  color_bg_box?: string;
+  color_border?: string;
+  color_accent?: string;
+  updated_at?: string;
+  color_btn_dwnld?: string;
+  color_btn_fltr_reprt?: string;
+}
+
+export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , initialTheme }: { initialData: DashboardCKPNRekomenIntegrasiKomprehensifData, initialTheme?: DashboardTheme | null }) {
+  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const { meta, summary, scatterData, stageData, akadData, cifDetails } = initialData;
   const router = useRouter();

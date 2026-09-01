@@ -21,27 +21,44 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LgdProjectionFilterData, WatchlistItem, DonutChartsData, ChartBData, ExecutiveSummaryData } from "@/lib/dashboard-lgd-projection-s1-s2/services/lgdProjectionDb.service";
-import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
 const FLAG_MAP: Record<string, string> = {
   "CASH RECOVERY": "CASH+RECOVERY",
   "COLLATERAL RECOVERY": "COLLATERAL+RECOVERY",
 };
 
+
+export interface DashboardTheme {
+  id?: number;
+  theme_name?: string;
+  is_active?: boolean;
+  color_bg_header?: string;
+  color_text_primary?: string;
+  color_text_muted?: string;
+  color_bg_box?: string;
+  color_border?: string;
+  color_accent?: string;
+  updated_at?: string;
+  color_btn_dwnld?: string;
+  color_btn_fltr_reprt?: string;
+}
+
 export default function LgdProjectionDashboardView({
   initialData,
   initialWatchlistData,
   initialDonutData,
   initialChartBData,
-  initialExecutiveSummaryData
+  initialExecutiveSummaryData,
+  initialTheme
 }: {
   initialData: LgdProjectionFilterData,
   initialWatchlistData: WatchlistItem[],
   initialDonutData: DonutChartsData,
   initialChartBData: ChartBData,
-  initialExecutiveSummaryData: ExecutiveSummaryData
+  initialExecutiveSummaryData: ExecutiveSummaryData,
+  initialTheme?: DashboardTheme | null
 }) {
-  const theme = useReportTheme();
+  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const router = useRouter();
   const searchParams = useSearchParams();

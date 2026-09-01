@@ -1,4 +1,4 @@
-import { getLaporanJurnalCkpnSyariahFromDB, getDefaultPeriode } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
+import { getLaporanJurnalCkpnSyariahFromDB, getDefaultPeriode, getThemeFromDB } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
 import JurnalCkpnSyariahView from "@/lib/laporan-rekonsiliasi-delta-ckpn/components/JurnalCkpnSyariahView";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +20,11 @@ export default async function LaporanRekonsiliasiDeltaCkpnPage({
   const periodeEnd = periodeEndParam || defaultPeriode;
 
   const data = await getLaporanJurnalCkpnSyariahFromDB(periodeStart, periodeEnd, false, "ALL", akadParam, aksiParam, searchParam);
+  const initialTheme = await getThemeFromDB();
+
   return (
     <main className="min-h-screen bg-gray-100">
-      <JurnalCkpnSyariahView initialData={data} initialAkad={akadParam} initialAksi={aksiParam} initialSearch={searchParam} />
+      <JurnalCkpnSyariahView initialData={data} initialAkad={akadParam} initialAksi={aksiParam} initialSearch={searchParam} initialTheme={initialTheme} />
     </main>
   );
 }

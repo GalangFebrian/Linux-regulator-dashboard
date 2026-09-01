@@ -146,3 +146,20 @@ from Report_Backtesting_PD_Jendela_Observasi_12Bulan where Posisi_Awal=@PeriodeD
     pernyataanKepatuhan: `Sistem menyatakan bahwa seluruh ${totalAwal.toLocaleString('id-ID')} rekening telah dilakukan pemindaian hingga batas akhir tanggal observasi. Data pada tabel 'tr_actual_default_tracking' telah dikunci dan siap digunakan oleh modul Statistik.`
   };
 }
+
+
+export async function getThemeFromDB() {
+  try {
+    const pool = await getPool();
+    const query = `
+      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+    `;
+    const result = await pool.request().query(query);
+    if (result.recordset && result.recordset.length > 0) {
+      return result.recordset[0];
+    }
+  } catch (error) {
+    console.error("Failed to fetch theme", error);
+  }
+  return null;
+}

@@ -1,4 +1,4 @@
-import { getLaporanLgdFloorValidationFromDB } from "@/lib/laporan-lgd-floor-validation/services/lgdFloorValidationDb.service";
+import { getLaporanLgdFloorValidationFromDB, getThemeFromDB } from "@/lib/laporan-lgd-floor-validation/services/lgdFloorValidationDb.service";
 import LgdFloorValidationView from "@/lib/laporan-lgd-floor-validation/components/LgdFloorValidationView";
 import { getDefaultPeriode } from "@/lib/laporan-rekonsiliasi-delta-ckpn/services/jurnalCkpnSyariahDb.service";
 
@@ -21,10 +21,12 @@ export default async function LaporanLgdFloorValidationPage({
   const periodeEnd = periodeEndParam || defaultPeriode;
 
   const data = await getLaporanLgdFloorValidationFromDB(periodeStart, periodeEnd, akadParam, searchParam, statusParam);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <LgdFloorValidationView initialData={data} />
+      <LgdFloorValidationView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

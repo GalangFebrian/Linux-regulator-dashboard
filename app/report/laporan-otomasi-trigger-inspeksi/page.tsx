@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import OtomasiTriggerView from "@/lib/laporan-otomasi-trigger-inspeksi/components/OtomasiTriggerView";
-import { getLaporanOtomasiTriggerFromDB } from "@/lib/laporan-otomasi-trigger-inspeksi/services/otomasiTriggerDb.service";
+import { getLaporanOtomasiTriggerFromDB, getThemeFromDB } from "@/lib/laporan-otomasi-trigger-inspeksi/services/otomasiTriggerDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,13 @@ export default async function LaporanOtomasiTriggerInspeksiPage({
   const periodeEnd = typeof resolvedParams.periodeEnd === "string" ? resolvedParams.periodeEnd : undefined;
 
   const data = await getLaporanOtomasiTriggerFromDB(periodeStart, periodeEnd);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
       <Suspense fallback={<div>Loading...</div>}>
-        <OtomasiTriggerView initialData={data} />
+        <OtomasiTriggerView initialData={data} initialTheme={initialTheme} />
       </Suspense>
     </main>
   );

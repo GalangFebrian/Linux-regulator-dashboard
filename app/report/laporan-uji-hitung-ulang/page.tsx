@@ -1,6 +1,6 @@
 import React from "react";
 import UjiHitungUlangView from "@/lib/laporan-uji-hitung-ulang/components/UjiHitungUlangView";
-import { getLaporanUjiHitungUlangFromDB } from "@/lib/laporan-uji-hitung-ulang/services/ujiHitungUlangDb.service";
+import { getLaporanUjiHitungUlangFromDB, getThemeFromDB } from "@/lib/laporan-uji-hitung-ulang/services/ujiHitungUlangDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +20,12 @@ export default async function LaporanUjiHitungUlangPage({
   const metode = typeof resolvedParams.metode === 'string' ? resolvedParams.metode : undefined;
 
   const data = await getLaporanUjiHitungUlangFromDB(periodeStart, periodeEnd, metode);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <UjiHitungUlangView initialData={data} />
+      <UjiHitungUlangView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

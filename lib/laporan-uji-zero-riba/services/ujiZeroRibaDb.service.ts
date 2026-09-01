@@ -208,3 +208,20 @@ export async function getLaporanUjiZeroRibaFromDB(
     pernyataanResmi: "Arsitektur sistem perhitungan kerugian kredit dari PT Madani Intelsysdata terbukti memiliki integritas syariah yang tidak dapat dikompromi (Immutable). Sistem berhasil membuktikan bahwa nilai Triliunan Rupiah yang masuk ke dalam perhitungan ECL telah melalui tahap amputasi margin fiktif secara sempurna (Zero-Riba Baseline), berlandaskan eksposur pembiayaan riil semata.",
   };
 }
+
+
+export async function getThemeFromDB() {
+  try {
+    const pool = await getPool();
+    const query = `
+      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+    `;
+    const result = await pool.request().query(query);
+    if (result.recordset && result.recordset.length > 0) {
+      return result.recordset[0];
+    }
+  } catch (error) {
+    console.error("Failed to fetch theme", error);
+  }
+  return null;
+}

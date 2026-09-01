@@ -1,6 +1,6 @@
 import React from "react";
 import FinalCkpnView from "@/lib/laporan-final-ckpn/components/FinalCkpnView";
-import { getLaporanFinalCkpnFromDB } from "@/lib/laporan-final-ckpn/services/finalCkpnDb.service";
+import { getLaporanFinalCkpnFromDB, getThemeFromDB } from "@/lib/laporan-final-ckpn/services/finalCkpnDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,12 @@ export default async function LaporanFinalCkpnPage({
   const periodeEnd = typeof resolvedParams.periodeEnd === 'string' ? resolvedParams.periodeEnd : undefined;
 
   const data = await getLaporanFinalCkpnFromDB(periodeStart, periodeEnd);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <FinalCkpnView initialData={data} />
+      <FinalCkpnView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

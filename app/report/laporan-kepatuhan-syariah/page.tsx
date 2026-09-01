@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import KepatuhanSyariahView from "@/lib/laporan-kepatuhan-syariah/components/KepatuhanSyariahView";
-import { getLaporanKepatuhanSyariahFromDB } from "@/lib/laporan-kepatuhan-syariah/services/kepatuhanSyariahDb.service";
+import { getLaporanKepatuhanSyariahFromDB, getThemeFromDB } from "@/lib/laporan-kepatuhan-syariah/services/kepatuhanSyariahDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,13 @@ export default async function LaporanKepatuhanSyariahPage({
   const periodeEnd = (resolvedParams.periodeEnd as string) || "";
 
   const data = await getLaporanKepatuhanSyariahFromDB(periodeStart, periodeEnd);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
       <Suspense fallback={<div className="p-8 text-center">Memuat data...</div>}>
-        <KepatuhanSyariahView initialData={data} />
+        <KepatuhanSyariahView initialData={data} initialTheme={initialTheme} />
       </Suspense>
     </main>
   );

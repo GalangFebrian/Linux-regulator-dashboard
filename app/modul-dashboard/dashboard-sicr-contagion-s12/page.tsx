@@ -1,6 +1,6 @@
 import React from 'react';
 import SicrContagionDashboardView from '@/lib/dashboard-sicr-contagion-s12/components/SicrContagionDashboardView';
-import { getSicrContagionData } from '@/lib/dashboard-sicr-contagion-s12/services/sicrContagionDb.service';
+import { getSicrContagionData, getThemeFromDB } from '@/lib/dashboard-sicr-contagion-s12/services/sicrContagionDb.service';
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,7 @@ export default async function SicrContagionDashboardPage({
   const branch = params.branch || 'KONSOLIDASI NASIONAL';
 
   const initialData = await getSicrContagionData(periode, branch);
+  const initialTheme = await getThemeFromDB();
 
-  return <SicrContagionDashboardView initialData={initialData} />;
+  return <SicrContagionDashboardView initialData={initialData} initialTheme={initialTheme} />;
 }

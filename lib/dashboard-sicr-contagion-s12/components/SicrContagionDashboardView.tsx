@@ -3,14 +3,31 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SicrContagionData } from "@/lib/dashboard-sicr-contagion-s12/services/sicrContagionDb.service";
-import { useReportTheme } from "@/lib/hooks/useReportTheme";
+
+
+export interface DashboardTheme {
+  id?: number;
+  theme_name?: string;
+  is_active?: boolean;
+  color_bg_header?: string;
+  color_text_primary?: string;
+  color_text_muted?: string;
+  color_bg_box?: string;
+  color_border?: string;
+  color_accent?: string;
+  updated_at?: string;
+  color_btn_dwnld?: string;
+  color_btn_fltr_reprt?: string;
+}
 
 export default function SicrContagionDashboardView({
   initialData,
+  initialTheme
 }: {
   initialData: SicrContagionData;
+  initialTheme?: DashboardTheme | null;
 }) {
-  const theme = useReportTheme();
+  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const router = useRouter();
   const searchParams = useSearchParams();

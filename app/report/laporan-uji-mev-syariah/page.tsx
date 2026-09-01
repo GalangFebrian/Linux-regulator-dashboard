@@ -1,6 +1,6 @@
 import React from "react";
 import UjiMevSyariahView from "@/lib/laporan-uji-mev-syariah/components/UjiMevSyariahView";
-import { getLaporanUjiMevSyariahFromDB } from "@/lib/laporan-uji-mev-syariah/services/ujiMevSyariahDb.service";
+import { getLaporanUjiMevSyariahFromDB, getThemeFromDB } from "@/lib/laporan-uji-mev-syariah/services/ujiMevSyariahDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +16,12 @@ export default async function LaporanUjiMevSyariahPage({ searchParams }: { searc
   const tanggalCetak = typeof resolvedParams.tanggalCetak === 'string' ? resolvedParams.tanggalCetak : undefined;
 
   const data = await getLaporanUjiMevSyariahFromDB(periodeStart, periodeEnd, tanggalCetak);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <UjiMevSyariahView initialData={data} />
+      <UjiMevSyariahView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

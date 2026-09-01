@@ -3,10 +3,25 @@
 import React from "react";
 import { ReportUjiMevSyariahData } from "@/lib/laporan-uji-mev-syariah/types/ujiMevSyariah";
 import { FileSpreadsheet, Filter } from "lucide-react";
-import { useReportTheme } from "@/lib/hooks/useReportTheme";
 
-export default function UjiMevSyariahView({ initialData }: { initialData: ReportUjiMevSyariahData }) {
-  const theme = useReportTheme();
+
+export interface DashboardTheme {
+  id?: number;
+  theme_name?: string;
+  is_active?: boolean;
+  color_bg_header?: string;
+  color_text_primary?: string;
+  color_text_muted?: string;
+  color_bg_box?: string;
+  color_border?: string;
+  color_accent?: string;
+  updated_at?: string;
+  color_btn_dwnld?: string;
+  color_btn_fltr_reprt?: string;
+}
+
+export default function UjiMevSyariahView({ initialData , initialTheme }: { initialData: ReportUjiMevSyariahData, initialTheme?: DashboardTheme | null }) {
+  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const meta = initialData.meta || {};
   const macroAudit = initialData.macroAuditData;
@@ -48,15 +63,7 @@ export default function UjiMevSyariahView({ initialData }: { initialData: Report
             </h3>
           </div>
 
-          <div className="md:absolute md:top-8 md:right-8 mt-4 md:mt-0">
-            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
-              onClick={handleExportExcel}
-              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              Download Excel
-            </button>
-          </div>
+          
         </div>
 
         <div className="px-4 md:px-8">
@@ -110,21 +117,29 @@ export default function UjiMevSyariahView({ initialData }: { initialData: Report
               </div>
             </div>
             
-            <div className="flex items-center gap-3 shrink-0 ml-auto mt-4 lg:mt-0">
-              <button style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
-                onClick={() => {
+            <div className="flex flex-wrap items-center gap-2 mt-4 md:mt-0">
+            <button
+              style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
+              onClick={() => {
                   const params = new URLSearchParams(window.location.search);
                   params.set("periodeStart", startDate);
                   params.set("periodeEnd", endDate);
                   params.set("tanggalCetak", tanggalCetak);
                   window.location.assign(`?${params.toString()}`);
                 }}
-                className="flex items-center gap-2 text-xs font-bold bg-[#059669] hover:opacity-90 px-4 py-1.5 rounded transition-opacity shadow-sm h-[34px]"
-              >
-                <Filter className="w-4 h-4" />
-                Terapkan Filter
-              </button>
-            </div>
+              className="flex items-center gap-2 text-xs font-bold hover:opacity-90 px-5 py-2.5 rounded transition-colors shadow-sm"
+            >
+              <Filter className="w-4 h-4" />
+              Terapkan Filter
+            </button>
+            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
+              onClick={handleExportExcel}
+              className="hover:opacity-90 transition-opacity hover: px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Download Excel
+            </button>
+          </div>
           </div>
           
           <div className="flex flex-col lg:hidden gap-4 mt-4 pt-4 border-t border-slate-200">

@@ -1,6 +1,6 @@
 import React from "react";
 import UjiZeroRibaView from "@/lib/laporan-uji-zero-riba/components/UjiZeroRibaView";
-import { getLaporanUjiZeroRibaFromDB } from "@/lib/laporan-uji-zero-riba/services/ujiZeroRibaDb.service";
+import { getLaporanUjiZeroRibaFromDB, getThemeFromDB } from "@/lib/laporan-uji-zero-riba/services/ujiZeroRibaDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +21,12 @@ export default async function LaporanUjiZeroRibaPage({
     resolvedParams.cetakDate,
     resolvedParams.noRekening
   );
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <UjiZeroRibaView initialData={data} />
+      <UjiZeroRibaView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

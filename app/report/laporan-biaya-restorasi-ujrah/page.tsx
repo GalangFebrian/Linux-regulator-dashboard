@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import BiayaRestorasiUjrahView from "@/lib/laporan-biaya-restorasi-ujrah/components/BiayaRestorasiUjrahView";
-import { getLaporanBiayaRestorasiUjrahFromDB } from "@/lib/laporan-biaya-restorasi-ujrah/services/biayaRestorasiUjrahDb.service";
+import { getLaporanBiayaRestorasiUjrahFromDB, getThemeFromDB } from "@/lib/laporan-biaya-restorasi-ujrah/services/biayaRestorasiUjrahDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +17,13 @@ export default async function LaporanBiayaRestorasiUjrahPage(props: {
   const periodeEnd = (searchParams.periodeEnd as string) || "";
 
   const data = await getLaporanBiayaRestorasiUjrahFromDB(periodeStart, periodeEnd);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
       <Suspense fallback={<div className="p-8 text-center">Memuat data...</div>}>
-        <BiayaRestorasiUjrahView initialData={data} />
+        <BiayaRestorasiUjrahView initialData={data} initialTheme={initialTheme} />
       </Suspense>
     </main>
   );

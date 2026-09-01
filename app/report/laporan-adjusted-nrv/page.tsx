@@ -1,6 +1,6 @@
 import React from "react";
 import AdjustedNrvView from "@/lib/laporan-adjusted-nrv/components/AdjustedNrvView";
-import { getLaporanAdjustedNrvFromDB } from "@/lib/laporan-adjusted-nrv/services/adjustedNrvDb.service";
+import { getLaporanAdjustedNrvFromDB, getThemeFromDB } from "@/lib/laporan-adjusted-nrv/services/adjustedNrvDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,12 @@ export default async function LaporanAdjustedNrvPage({
   const periodeEnd = typeof resolvedParams.periodeEnd === 'string' ? resolvedParams.periodeEnd : undefined;
 
   const data = await getLaporanAdjustedNrvFromDB(periodeStart, periodeEnd);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <AdjustedNrvView initialData={data} />
+      <AdjustedNrvView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

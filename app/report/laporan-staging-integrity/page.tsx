@@ -1,6 +1,6 @@
 import React from "react";
 import StagingIntegrityView from "@/lib/laporan-staging-integrity/components/StagingIntegrityView";
-import { getLaporanStagingIntegrityFromDB } from "@/lib/laporan-staging-integrity/services/stagingIntegrityDb.service";
+import { getLaporanStagingIntegrityFromDB, getThemeFromDB } from "@/lib/laporan-staging-integrity/services/stagingIntegrityDb.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,12 @@ export default async function LaporanStagingIntegrityPage({
   const periodeEnd = typeof resolvedParams.periodeEnd === 'string' ? resolvedParams.periodeEnd : undefined;
 
   const data = await getLaporanStagingIntegrityFromDB(periodeStart, periodeEnd);
+  const initialTheme = await getThemeFromDB();
+
 
   return (
     <main className="min-h-screen bg-gray-100">
-      <StagingIntegrityView initialData={data} />
+      <StagingIntegrityView initialData={data} initialTheme={initialTheme} />
     </main>
   );
 }

@@ -176,3 +176,20 @@ export async function getLaporanStage2KombinasiFromDB(
     }
   };
 }
+
+
+export async function getThemeFromDB() {
+  try {
+    const pool = await getPool();
+    const query = `
+      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+    `;
+    const result = await pool.request().query(query);
+    if (result.recordset && result.recordset.length > 0) {
+      return result.recordset[0];
+    }
+  } catch (error) {
+    console.error("Failed to fetch theme", error);
+  }
+  return null;
+}

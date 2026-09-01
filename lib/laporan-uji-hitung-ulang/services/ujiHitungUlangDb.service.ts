@@ -122,3 +122,20 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
     pernyataanAsersi: "Modul eksekusi ini membuktikan bahwa arsitektur pencadangan PSAK 413 Syariah (2-Stage Paradigm) yang diterapkan oleh PT Madani Intelsysdata memproses operasi aritmatika secara deterministik tanpa manipulasi, terikat erat dengan nilai fisik agunan, dan lulus uji independen auditor.",
   };
 }
+
+
+export async function getThemeFromDB() {
+  try {
+    const pool = await getPool();
+    const query = `
+      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+    `;
+    const result = await pool.request().query(query);
+    if (result.recordset && result.recordset.length > 0) {
+      return result.recordset[0];
+    }
+  } catch (error) {
+    console.error("Failed to fetch theme", error);
+  }
+  return null;
+}
