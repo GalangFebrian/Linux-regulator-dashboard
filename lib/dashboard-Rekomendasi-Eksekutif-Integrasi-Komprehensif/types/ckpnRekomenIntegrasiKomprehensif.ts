@@ -53,4 +53,5 @@ export interface DashboardCKPNRekomenIntegrasiKomprehensifData {
   stageData: StageContribution[];
   akadData: AkadContribution[];
   cifDetails: CifDetail[];
+  theme?: any;
 }

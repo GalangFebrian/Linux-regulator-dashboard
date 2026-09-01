@@ -16,4 +16,5 @@ export interface ReportLgdFloorDashboardData {
   bankName: string;
   snapshotDate: string;
   segments: string[];
+  theme?: any;
 }

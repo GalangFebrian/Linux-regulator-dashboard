@@ -25,6 +25,7 @@ export interface SicrContagionData {
   tableData: SicrContagionTableItem[];
   auditSignature: string;
   namaBank: string;
+  theme?: any;
 }
 
 export async function getSicrContagionData(periode: string, branch: string = "KONSOLIDASI NASIONAL"): Promise<SicrContagionData> {

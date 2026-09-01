@@ -9,6 +9,7 @@ export interface LgdProjectionFilterData {
   posisiData: string;
   akadList: AkadItem[];
   namaBank: string;
+  theme?: any;
 }
 
 export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData> {
