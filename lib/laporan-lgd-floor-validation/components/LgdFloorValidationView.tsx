@@ -76,7 +76,7 @@ export default function LgdFloorValidationView({ initialData , initialTheme }: {
       a.href = url;
 
       const disposition = response.headers.get("Content-Disposition");
-      let filename = `Fixed_Report_LGD_Floor_${startDate.replace(/-/g, "")}_to_${endDate.replace(/-/g, "")}.xlsx`;
+      let filename = `LGD FLOOR VALIDATION REPORT (ANTI-NEGATIVE LGD).xlsx`;
       if (disposition && disposition.indexOf("attachment") !== -1) {
         const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
         const matches = filenameRegex.exec(disposition);
@@ -272,6 +272,7 @@ export default function LgdFloorValidationView({ initialData , initialTheme }: {
                 <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">CIF</th>
                 <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">No. Fasilitas</th>
                 <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Akad</th>
+                <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-center">Stage</th>
                 <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">EAD Netto</th>
                 <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Net Rec. (NRV)</th>
                 <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">LGD Raw</th>
@@ -283,7 +284,7 @@ export default function LgdFloorValidationView({ initialData , initialTheme }: {
             <tbody className="bg-white">
               {data.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-500 italic text-xs">
+                  <td colSpan={10} className="py-8 text-center text-slate-500 italic text-xs">
                     Data tidak tersedia
                   </td>
                 </tr>
@@ -295,6 +296,7 @@ export default function LgdFloorValidationView({ initialData , initialTheme }: {
                       <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-800">{item.noCif}</td>
                       <td className="px-4 py-3 border-r border-slate-200 font-medium text-slate-800">{item.noFasilitas}</td>
                       <td className="px-4 py-3 font-medium text-slate-800 border-r border-slate-200">{item.akad}</td>
+                      <td className="px-4 py-3 font-medium text-slate-800 border-r border-slate-200 text-center">{item.stage || "-"}</td>
                       <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">Rp {formatRupiah(item.eadNetto)}</td>
                       <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">Rp {formatRupiah(item.nrv)}</td>
                       <td className="px-4 py-3 text-right font-mono text-slate-700 border-r border-slate-200">{formatPercentage(item.lgdRaw)}</td>

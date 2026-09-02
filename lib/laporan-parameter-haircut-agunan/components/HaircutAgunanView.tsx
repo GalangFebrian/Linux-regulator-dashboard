@@ -19,7 +19,7 @@ export interface DashboardTheme {
   color_btn_fltr_reprt?: string;
 }
 
-export default function HaircutAgunanView({ initialData, initialSegmen, initialAgunan , initialTheme } : {  initialData: any, initialSegmen?: string, initialAgunan?: string , initialTheme?: DashboardTheme | null })  {
+export default function HaircutAgunanView({ initialData, initialSegmen, initialAgunan, initialTheme }: { initialData: any, initialSegmen?: string, initialAgunan?: string, initialTheme?: DashboardTheme | null }) {
   const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const [data] = useState<any[]>(initialData.data || []);
@@ -53,7 +53,7 @@ export default function HaircutAgunanView({ initialData, initialSegmen, initialA
       a.href = url;
 
       const disposition = response.headers.get("Content-Disposition");
-      let filename = `Fixed_Report_Haircut.xlsx`;
+      let filename = `RINGKASAN PARAMETER HAIRCUT AGUNAN.xlsx`;
       if (disposition && disposition.indexOf("attachment") !== -1) {
         const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
         const matches = filenameRegex.exec(disposition);
@@ -96,14 +96,14 @@ export default function HaircutAgunanView({ initialData, initialSegmen, initialA
               {initialData.meta.reportTitle || "LAPORAN PARAMETER HAIRCUT AGUNAN"}
             </h2>
           </div>
-          
+
         </div>
 
         <div className="px-4 md:px-8">
           <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        
+
         <div className="mx-8 mb-8 bg-[#F8F9FA] border border-slate-200 rounded p-4 flex flex-wrap items-center justify-between gap-6">
           <div className="flex flex-wrap items-center gap-6">
 
@@ -207,9 +207,9 @@ export default function HaircutAgunanView({ initialData, initialSegmen, initialA
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Segmen Pembiayaan</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Tipe Agunan</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">FSV Disc.</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Vintage Penalty</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Istishna Penalty</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">Liq. Cost</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Time-From-Appraisal</th>
+                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Time-to-Sale</th>
                       <th className="px-4 py-3 font-bold uppercase text-xs tracking-wider">Status Otorisasi</th>
                     </tr>
                   </thead>
@@ -259,10 +259,9 @@ export default function HaircutAgunanView({ initialData, initialSegmen, initialA
           <div className="border border-blue-200 border-l-[4px] border-l-blue-600 bg-[#EFF6FF] rounded-md p-4 text-xs text-blue-800 leading-relaxed font-medium">
             <p className="font-bold text-blue-900 mb-2 uppercase tracking-wide">CATATAN AUDIT SISTEM & TATA KELOLA RISIKO:</p>
             <ol className="list-decimal pl-4 space-y-2">
-              <li><strong className="text-blue-900">Validasi Otorisasi:</strong> Sistem memblokir dan mengisolasi kalkulasi LGD apabila parameter tidak memiliki nomor pengesahan (Status Otorisasi) yang diterbitkan dan disetujui oleh Komite Risiko.</li>
-              <li><strong className="text-blue-900">Kepatuhan Syariah (No TVM):</strong> Tidak memproyeksikan jadwal pemulihan kas (cash recovery timeline).</li>
-              <li><strong className="text-blue-900">Aturan Khusus Istishna (Unfinished Asset Penalty):</strong> Secara otomatis dieksekusi oleh sistem sebagai penambah beban FSV Discount khusus untuk fasilitas konstruksi yang mengalami default (Stage 2) dengan progres bangunan &lt; 100%.</li>
-              <li><strong className="text-blue-900">Integritas Data (Immutability):</strong> Master data parameter bersifat append-only dan terkunci pada saat proses EOM. Setiap perubahan/kalibrasi haircut untuk bulan berikutnya diwajibkan melalui input record baru dengan RC-ID yang baru.</li>
+              <li><strong className="text-blue-900">Validasi Otorisasi:</strong> Sistem memblokir kalkulasi LGD apabila parameter tidak memiliki nomor pengesahan (RC-ID).</li>
+              <li><strong className="text-blue-900">Zero-Riba Discounting:</strong> Durasi "Time-to-Sale" didiskonto HANYA menggunakan Effective Profit Rate (EPR) historis akad awal (tanpa compounding interest). Dilarang keras menggunakan proxy JIBOR/LIBOR.</li>
+              <li><strong className="text-blue-900">Koreksi Aturan Istishna (Stage 2 Enforcer): </strong> "Istishna Penalty" HANYA dieksekusi sebagai penambah beban FSV khusus untuk proyek yang jatuh ke STAGE 2 (Default) sebelum progres fisik mencapai 100%. Residu Stage 3 telah dihapus.</li>
             </ol>
           </div>
         </div>

@@ -28,6 +28,7 @@ export async function getLaporanLgdFloorValidationFromDB(
 [CIF]
       ,[No_Fasilitas]
       ,[Akad]
+      ,[Stage]
       ,[EAD_Netto]
       ,[NRV]
       ,[LGD_Raw]
@@ -64,6 +65,7 @@ export async function getLaporanLgdFloorValidationFromDB(
     noCif: row.CIF || "",
     noFasilitas: row.No_Fasilitas || "",
     akad: row.Akad || "",
+    stage: row.Stage || "",
     segmen: row.Akad || "",
     eadNetto: Number(row.EAD_Netto) || 0,
     nrv: Number(row.NRV) || 0,

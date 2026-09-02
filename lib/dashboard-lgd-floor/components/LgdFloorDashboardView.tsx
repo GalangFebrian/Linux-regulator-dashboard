@@ -238,8 +238,8 @@ export default function LgdFloorDashboardView({ initialData, initialTheme }: Pro
                       <th className="px-3 py-3 font-semibold text-right border-r border-teal-700">EAD (Rp)</th>
                       <th className="px-3 py-3 font-semibold text-right border-r border-teal-700">NRV (Rp)</th>
                       <th className="px-3 py-3 font-semibold text-right border-r border-teal-700">LGD Mentah (Rp)</th>
-                      <th className="px-3 py-3 font-semibold text-right border-r border-teal-700">LGD Final (Rp)</th>
-                      <th className="px-3 py-3 font-semibold text-center border-r border-teal-700">% LGD Final</th>
+                      <th className="px-3 py-3 font-semibold text-right border-r border-teal-700">LGD Mentah (%)</th>
+                      <th className="px-3 py-3 font-semibold text-center border-r border-teal-700">LGD Final (%)</th>
                       <th className="px-3 py-3 font-semibold text-center">Status</th>
                     </tr>
                   </thead>

@@ -20,8 +20,8 @@ export async function getUnsecuredFloorLimitLgdFromDB(
   tanggalFilter?: string
 ): Promise<ReportUnsecuredFloorLgdData> {
   let bankName = "PT MADANI INTELSYSDATA";
-  let tanggalPosisiData = tanggalFilter || "2026-08-31"; 
-  
+  let tanggalPosisiData = tanggalFilter || "2026-08-31";
+
   let data: ReportUnsecuredFloorLgdItem[] = [];
 
   try {
@@ -59,7 +59,7 @@ export async function getUnsecuredFloorLimitLgdFromDB(
       LGDOri as Raw_LGD,
       b.base_lgd_unsecured as Unsecured_Floor,
       LGD as Final_Unsecured_LGD,
-      CASE WHEN LGDOri < LGD THEN 'FLOOR APPLIED' ELSE 'ACTUAL LOSS' END AS Status
+      CASE WHEN LGDOri <= b.base_lgd_unsecured THEN 'FLOOR APPLIED' ELSE 'ACTUAL LOSS' END AS Status
       from LGD_Calculation a
       left join (select segmen,AVG(base_lgd_unsecured) as base_lgd_unsecured from LGD_Calculation_Detail group by segmen)b on a.segmen = b.segmen
       left join (select id,LTRIM(SUBSTRING([name], CHARINDEX('-', [name]) + 1, LEN([name]))) as Name from segment where KodeForm='LGD') c on a.segmen = c.id

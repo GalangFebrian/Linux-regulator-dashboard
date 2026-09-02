@@ -116,19 +116,16 @@ export async function GET(req: Request) {
   sheet.getCell(`A${currentRow}`).value = "CATATAN AUDIT SISTEM & TATA KELOLA RISIKO:";
 
   currentRow++;
-  sheet.getCell(`A${currentRow}`).value = "1. Validasi Otorisasi: Sistem memblokir dan mengisolasi kalkulasi LGD apabila parameter tidak memiliki nomor pengesahan (Status Otorisasi) yang diterbitkan dan disetujui oleh Komite Risiko.";
+  sheet.getCell(`A${currentRow}`).value = "1. Validasi Otorisasi: Sistem memblokir kalkulasi LGD apabila parameter tidak memiliki nomor pengesahan (RC-ID).";
 
   currentRow++;
-  sheet.getCell(`A${currentRow}`).value = "2. Kepatuhan Syariah (No TVM): Tidak memproyeksikan jadwal pemulihan kas (cash recovery timeline).";
+  sheet.getCell(`A${currentRow}`).value = "2. Zero-Riba Discounting: Durasi \"Time-to-Sale\" didiskonto HANYA menggunakan Effective Profit Rate (EPR) historis akad awal (tanpa compounding interest). Dilarang keras menggunakan proxy JIBOR/LIBOR.";
 
   currentRow++;
-  sheet.getCell(`A${currentRow}`).value = "3. Aturan Khusus Istishna (Unfinished Asset Penalty): Secara otomatis dieksekusi oleh sistem sebagai penambah beban FSV Discount khusus untuk fasilitas konstruksi yang mengalami default (Stage 2) dengan progres bangunan < 100%.";
-
-  currentRow++;
-  sheet.getCell(`A${currentRow}`).value = "4. Integritas Data (Immutability): Master data parameter bersifat append-only dan terkunci pada saat proses EOM. Setiap perubahan/kalibrasi haircut untuk bulan berikutnya diwajibkan melalui input record baru dengan RC-ID yang baru.";
+  sheet.getCell(`A${currentRow}`).value = "3. Koreksi Aturan Istishna (Stage 2 Enforcer): \"Istishna Penalty\" HANYA dieksekusi sebagai penambah beban FSV khusus untuk proyek yang jatuh ke STAGE 2 (Default) sebelum progres fisik mencapai 100%. Residu Stage 3 telah dihapus.";
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const filename = `Fixed_Report_Haircut_${snapshotDate.replace(/-/g, "")}.xlsx`;
+  const filename = `RINGKASAN PARAMETER HAIRCUT AGUNAN.xlsx`;
 
   return new NextResponse(buffer as any, {
     status: 200,

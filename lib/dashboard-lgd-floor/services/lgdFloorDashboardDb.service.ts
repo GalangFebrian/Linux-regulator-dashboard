@@ -72,7 +72,7 @@ export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloo
     ead: Number(row.EAD_Netto) || 0,
     nrv: Number(row.NRV) || 0,
     lgdMentah: Number(row.LGD_Mentah) || 0,
-    lgdFinal: Number(row.LGD_Final) || 0,
+    lgdFinal: Number(row.LGD_Raw) || 0,
     persenLgdFinal: Number(row.Persen_LGD_Final) || 0,
     status: (row.Status_Validasi || "").toUpperCase(),
   }));

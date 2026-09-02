@@ -74,12 +74,12 @@ export async function getRincianRecoveryLgdFromDB(
           a.nomorRekening as No_Fasilitas,
           c.KETERANGAN as Akad,
           a.startDefaultBalance as EAD_Macet,
-          a.evaluationDateBalance as Cash_Recovery,
-          a.pv_collateral_recovery as Collateral,
-          b.Haircut,
-          b.Direct_Cost,
-          b.Net_Agunan,
-          a.totalRecovery as Total_Net_Recovery
+          a.pv_cash_recovery as Cash_Recovery,
+          ISNULL(b.Nilai_Agunan,0) as Collateral,
+          ISNULL(b.Haircut,0) as Haircut,
+          ISNULL(b.Direct_Cost,0) as Direct_Cost,
+          ISNULL(b.Net_Agunan,0) as Net_Agunan,
+          ISNULL(a.totalRecovery,0) as Total_Net_Recovery
         from LGD_Calculation_Detail a
         left join LGD_Collateral_Recovery b on a.nomorRekening = b.Nomor_Rekening and b.Tanggal_Laporan = @tanggalPosisiData
         left join Ref_JenisAkad c on a.jenisAkad = c.SANDI

@@ -3,6 +3,7 @@ export interface LgdFloorValidationItem {
   noFasilitas: string;
   segmen: string;
   akad: string;
+  stage?: string;
   eadNetto: number;
   nrv: number;
   lgdMentah: number;

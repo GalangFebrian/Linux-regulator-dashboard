@@ -33,13 +33,13 @@ export async function GET(req: Request) {
   worksheet.views = [{ showGridLines: true }];
 
   // Title
-  worksheet.mergeCells("A1:I1");
+  worksheet.mergeCells("A1:J1");
   const titleCell = worksheet.getCell("A1");
   titleCell.value = (reportData.meta.bankName || "PT BANK SYARIAH XYZ").toUpperCase();
   titleCell.font = { size: 14, bold: true };
   titleCell.alignment = { vertical: "middle", horizontal: "center" };
 
-  worksheet.mergeCells("A2:I2");
+  worksheet.mergeCells("A2:J2");
   const subTitleCell = worksheet.getCell("A2");
   subTitleCell.value = "REPORT AUDIT: IMPLEMENTASI LGD FLOOR 0% (ANTI-NEGATIVE LGD)";
   subTitleCell.font = { bold: true };
@@ -61,14 +61,14 @@ export async function GET(req: Request) {
   m3.font = { bold: true };
   worksheet.getCell("H4").value = "Risk Management Dept.";
 
-  worksheet.mergeCells("A6:I6");
+  worksheet.mergeCells("A6:J6");
   const objCell = worksheet.getCell("A6");
   objCell.value = "Objektif Audit: Mendeteksi LGD mentah < 0% (over-collateralized) dan memastikan intervensi LGD Final sesuai Floor Parameter.";
   objCell.font = { italic: true };
 
   // Headers
   const headers = [
-    "CIF", "No. Fasilitas", "Akad", "EAD Netto (Rp)", "Net Rec. (NRV) (Rp)", "LGD Raw (%)", "Floor Limit (%)", "LGD Final (%)", "Status Validasi"
+    "CIF", "No. Fasilitas", "Akad", "Stage", "EAD Netto (Rp)", "Net Rec. (NRV) (Rp)", "LGD Raw (%)", "Floor Limit (%)", "LGD Final (%)", "Status Validasi"
   ];
 
   const hRow = worksheet.getRow(8);
@@ -93,6 +93,7 @@ export async function GET(req: Request) {
       item.noCif,
       item.noFasilitas,
       item.akad,
+      item.stage || "-",
       item.eadNetto,
       item.nrv,
       (item.lgdRaw || 0) * 100,
@@ -107,16 +108,16 @@ export async function GET(req: Request) {
       };
     });
 
-    row.getCell(4).numFmt = '#,##0.00';
     row.getCell(5).numFmt = '#,##0.00';
-    row.getCell(6).numFmt = '0.00"%"';
+    row.getCell(6).numFmt = '#,##0.00';
     row.getCell(7).numFmt = '0.00"%"';
     row.getCell(8).numFmt = '0.00"%"';
+    row.getCell(9).numFmt = '0.00"%"';
 
     const rawStatus = item.statusValidasi.replace("[RED FLAG] ", "").trim();
-    row.getCell(9).value = rawStatus;
+    row.getCell(10).value = rawStatus;
 
-    const statusCell = row.getCell(9);
+    const statusCell = row.getCell(10);
     statusCell.alignment = { horizontal: "center" };
 
     if (rawStatus === "FLOORED") {
@@ -146,6 +147,7 @@ export async function GET(req: Request) {
     { width: 15 }, // CIF
     { width: 20 }, // No. Fasilitas
     { width: 25 }, // Akad
+    { width: 15 }, // Stage
     { width: 20 }, // EAD Netto
     { width: 20 }, // NRV
     { width: 15 }, // LGD Raw
@@ -161,7 +163,7 @@ export async function GET(req: Request) {
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
-  const filename = `Report_LGD_Floor_${yyyy}${mm}${dd}.xlsx`;
+  const filename = `LGD FLOOR VALIDATION REPORT (ANTI-NEGATIVE LGD).xlsx`;
 
   return new NextResponse(buffer, {
     status: 200,
