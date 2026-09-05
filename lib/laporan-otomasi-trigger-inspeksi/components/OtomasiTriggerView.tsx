@@ -21,7 +21,7 @@ export interface DashboardTheme {
   color_btn_fltr_reprt?: string;
 }
 
-export default function OtomasiTriggerView({ initialData , initialTheme }: { initialData: ReportOtomasiTriggerData, initialTheme?: DashboardTheme | null }) {
+export default function OtomasiTriggerView({ initialData, initialTheme }: { initialData: ReportOtomasiTriggerData, initialTheme?: DashboardTheme | null }) {
   const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const router = useRouter();
@@ -101,14 +101,14 @@ export default function OtomasiTriggerView({ initialData , initialTheme }: { ini
             </h3>
           </div>
 
-          
+
         </div>
 
         <div className="px-4 md:px-8">
           <div className="border-b-2 border-slate-300 w-full mb-6"></div>
         </div>
 
-        
+
         <div className="mx-4 md:mx-8 mb-6 mt-6 bg-[#F8F9FA] border border-slate-200 rounded p-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 w-full">
             <div className="flex flex-wrap items-start gap-4 lg:gap-6">
@@ -154,23 +154,23 @@ export default function OtomasiTriggerView({ initialData , initialTheme }: { ini
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-4 md:mt-0">
-            <button
-              style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
-              onClick={handleFilter}
-              className="flex items-center gap-2 text-xs font-bold hover:opacity-90 px-5 py-2.5 rounded transition-colors shadow-sm"
-            >
-              <Filter className="w-4 h-4" />
-              Terapkan Filter
-            </button>
-            <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
-              onClick={handleExportExcel}
-              disabled={isExporting}
-              className={`hover:opacity-90 transition-opacity ${isExporting ? 'bg-slate-400' : ''}  px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              {isExporting ? "Downloading..." : "Download Excel"}
-            </button>
-          </div>
+              <button
+                style={{ backgroundColor: theme?.color_btn_fltr_reprt || "#059669", color: "#ffffff" }}
+                onClick={handleFilter}
+                className="flex items-center gap-2 text-xs font-bold hover:opacity-90 px-5 py-2.5 rounded transition-colors shadow-sm"
+              >
+                <Filter className="w-4 h-4" />
+                Terapkan Filter
+              </button>
+              <button style={{ backgroundColor: theme?.color_btn_dwnld || "#059669", color: "#ffffff" }}
+                onClick={handleExportExcel}
+                disabled={isExporting}
+                className={`hover:opacity-90 transition-opacity ${isExporting ? 'bg-slate-400' : ''}  px-5 py-2.5 rounded font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 w-full md:w-auto`}
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                {isExporting ? "Downloading..." : "Download Excel"}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -213,7 +213,7 @@ export default function OtomasiTriggerView({ initialData , initialTheme }: { ini
                 <tbody className="bg-white">
                   {data.length > 0 ? (
                     data.map((item, idx) => (
-                      <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50">
+                      <tr key={idx} className="border-b text-slate-800 border-slate-200 hover:bg-slate-50">
                         <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 whitespace-nowrap">{item.jenisAkad}</td>
                         <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-center font-bold">{item.jumlahTiketBaru}</td>
                         <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-center">

@@ -296,10 +296,10 @@ export default function RincianKomponenRecoveryLgdView({
         </div>
 
         {/* Audit Note Footer */}
-        <div className="mt-4 bg-[#f8fafc] border border-slate-300 rounded-md p-4 flex items-start gap-4 shadow-sm">
-          <AlertTriangle className="text-slate-800 flex-shrink-0 mt-1" size={24} strokeWidth={2} />
-          <p className="text-sm text-slate-800 font-medium leading-relaxed">
-            <span className="font-bold">* CATATAN AUDIT:</span> Laporan ini murni memproses fasilitas gagal bayar di Stage 2. Seluruh komponen pemulihan didasarkan pada penerimaan kas riil dan likuidasi agunan tanpa perhitungan diskonto (bunga/riba) fiktif.
+        <div className="mt-4 bg-[#f8fafc] border border-slate-300 rounded-md p-5 flex items-start gap-4 shadow-sm">
+          <AlertTriangle className="text-slate-800 flex-shrink-0 mt-1" size={28} strokeWidth={2} />
+          <p className="text-base md:text-lg text-slate-800 font-medium leading-relaxed">
+            <span className="font-bold text-red-600">* CATATAN AUDIT:</span> Laporan ini murni memproses fasilitas gagal bayar di Stage 2. Seluruh komponen pemulihan didasarkan pada penerimaan kas riil dan likuidasi agunan tanpa perhitungan diskonto (bunga/riba) fiktif.
           </p>
         </div>
 

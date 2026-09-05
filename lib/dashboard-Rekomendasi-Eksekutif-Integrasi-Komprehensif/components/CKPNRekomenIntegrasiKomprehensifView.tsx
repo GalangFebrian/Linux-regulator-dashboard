@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardCKPNRekomenIntegrasiKomprehensifData, RiskQuadrantData } from "@/lib/dashboard-Rekomendasi-Eksekutif-Integrasi-Komprehensif/types/ckpnRekomenIntegrasiKomprehensif";
 import {
-  ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
+  ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea,
   PieChart, Pie, Cell, BarChart, Bar, Legend
 } from 'recharts';
 import { Filter, Search } from "lucide-react";
@@ -65,7 +65,7 @@ export interface DashboardTheme {
   color_btn_fltr_reprt?: string;
 }
 
-export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , initialTheme }: { initialData: DashboardCKPNRekomenIntegrasiKomprehensifData, initialTheme?: DashboardTheme | null }) {
+export default function CKPNRekomenIntegrasiKomprehensifView({ initialData, initialTheme }: { initialData: DashboardCKPNRekomenIntegrasiKomprehensifData, initialTheme?: DashboardTheme | null }) {
   const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
   const { meta, summary, scatterData, stageData, akadData, cifDetails } = initialData;
@@ -134,7 +134,7 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
   const totalPages = Math.ceil(filteredCifDetails.length / itemsPerPage);
   const currentTableData = filteredCifDetails.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  const PREMIUM_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
+  const PREMIUM_COLORS = ['#10B981', '#EF4444', '#F59E0B', '#3B82F6', '#8B5CF6'];
 
   const scatterChartMemo = useMemo(() => (
     <ResponsiveContainer width="100%" height="100%">
@@ -142,18 +142,27 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
         <XAxis type="number" dataKey="pd" name="PD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'PD (%)', position: 'insideBottom', offset: -15, fill: '#64748b', fontSize: 12, fontWeight: 600 }} tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }} axisLine={{ stroke: '#CBD5E1' }} tickLine={{ stroke: '#CBD5E1' }} />
         <YAxis type="number" dataKey="lgd" name="LGD" unit="" domain={[0, 1.1]} tickFormatter={(val) => `${(val * 100).toFixed(0)}%`} label={{ value: 'LGD (%)', angle: -90, position: 'insideLeft', fill: '#64748b', fontSize: 12, fontWeight: 600 }} tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }} axisLine={{ stroke: '#CBD5E1' }} tickLine={{ stroke: '#CBD5E1' }} />
-        <ZAxis type="number" dataKey="ultimateEad" range={[80, 400]} name="EAD" />
-        <Tooltip content={<CustomScatterTooltip />} cursor={{ strokeDasharray: '3 3', stroke: '#94A3B8' }} />
-        <ReferenceLine x={0.10} stroke="#94A3B8" strokeDasharray="5 5" label={{ position: 'top', value: 'Threshold PD 10%', fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
-        <ReferenceLine y={0.50} stroke="#94A3B8" strokeDasharray="5 5" label={{ position: 'right', value: 'Threshold LGD 50%', fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
+        <ZAxis type="number" dataKey="ultimateEad" range={[150, 1800]} name="EAD" />
+        <Tooltip content={<CustomScatterTooltip />} cursor={{ strokeDasharray: '3 3', stroke: '#94A3B8', strokeWidth: 1.5 }} />
+        
+        {/* Quadrant Shading */}
+        <ReferenceArea x1={0.10} x2={1.1} y1={0.50} y2={1.1} fill="#FEE2E2" fillOpacity={0.5} /> {/* Bahaya - Merah */}
+        <ReferenceArea x1={0} x2={0.10} y1={0} y2={0.50} fill="#D1FAE5" fillOpacity={0.5} /> {/* Aman - Hijau */}
+        <ReferenceArea x1={0.10} x2={1.1} y1={0} y2={0.50} fill="#FEF3C7" fillOpacity={0.3} /> {/* Waspada - Kuning */}
+        <ReferenceArea x1={0} x2={0.10} y1={0.50} y2={1.1} fill="#FEF3C7" fillOpacity={0.3} /> {/* Waspada - Kuning */}
+
+        <ReferenceLine x={0.10} stroke="#64748b" strokeDasharray="5 5" label={{ position: 'top', value: 'Threshold PD 10%', fill: '#334155', fontSize: 11, fontWeight: 700 }} />
+        <ReferenceLine y={0.50} stroke="#64748b" strokeDasharray="5 5" label={{ position: 'right', value: 'Threshold LGD 50%', fill: '#334155', fontSize: 11, fontWeight: 700 }} />
         <Legend verticalAlign="top" height={40} wrapperStyle={{ fontSize: '12px', fontWeight: 600, color: '#334155' }} />
+        
         <Scatter
           name="Aman / Standar"
           data={groupedScatterData.filter(d => !(d.pd > 0.1 && d.lgd > 0.5))}
           fill="#10B981"
-          fillOpacity={0.7}
+          fillOpacity={0.8}
           stroke="#059669"
           strokeWidth={2}
+          shape="circle"
           onClick={(e) => setSelectedQuadrant(e.payload)}
           className="cursor-pointer hover:opacity-80 transition-opacity duration-300"
         />
@@ -161,40 +170,70 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
           name="Kuadran Bahaya (PD>10%, LGD>50%)"
           data={groupedScatterData.filter(d => (d.pd > 0.1 && d.lgd > 0.5))}
           fill="#EF4444"
-          fillOpacity={0.7}
+          fillOpacity={0.8}
           stroke="#DC2626"
           strokeWidth={2}
+          shape="triangle"
           onClick={(e) => setSelectedQuadrant(e.payload)}
           className="cursor-pointer hover:opacity-80 transition-opacity duration-300"
         />
       </ScatterChart>
     </ResponsiveContainer>
-  ), [scatterData]);
+  ), [groupedScatterData]);
 
   const donutChartMemo = useMemo(() => (
     <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
+      <PieChart margin={{ top: 20, right: 30, left: 30, bottom: 20 }}>
         <Pie
           data={stageData}
           cx="50%"
           cy="50%"
-          innerRadius={65}
+          innerRadius={60}
           outerRadius={85}
-          paddingAngle={4}
+          paddingAngle={5}
           stroke="none"
-          cornerRadius={4}
+          cornerRadius={6}
           dataKey="ckpn"
           nameKey="stage"
+          label={(props: any) => {
+            const { cx, cy, midAngle = 0, outerRadius, percent, index } = props;
+            const RADIAN = Math.PI / 180;
+            const radius = outerRadius * 1.3;
+            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+            const y = cy + radius * Math.sin(-midAngle * RADIAN);
+            return (
+              <text 
+                x={x} 
+                y={y} 
+                fill={PREMIUM_COLORS[index % PREMIUM_COLORS.length]} 
+                textAnchor={x > cx ? 'start' : 'end'} 
+                dominantBaseline="central" 
+                fontSize="13" 
+                fontWeight="800"
+              >
+                {`${(percent * 100).toFixed(1)}%`}
+              </text>
+            );
+          }}
+          labelLine={{ stroke: '#cbd5e1', strokeWidth: 1.5, strokeDasharray: '3 3' }}
         >
           {stageData.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={PREMIUM_COLORS[index % PREMIUM_COLORS.length]} />
+            <Cell 
+              key={`cell-${index}`} 
+              fill={PREMIUM_COLORS[index % PREMIUM_COLORS.length]} 
+              style={{ filter: 'drop-shadow(0px 4px 6px rgba(0,0,0,0.1))' }}
+              className="hover:opacity-85 transition-opacity duration-300 cursor-pointer" 
+            />
           ))}
         </Pie>
         <Tooltip
           formatter={(value: any) => formatCurrency(Number(value))}
-          contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+          contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', padding: '12px' }}
+          itemStyle={{ color: '#334155', fontWeight: 600 }}
         />
-        <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 600, color: '#475569', paddingTop: '10px' }} />
+        <Legend 
+          wrapperStyle={{ fontSize: '13px', fontWeight: 600, color: '#475569', paddingTop: '15px' }} 
+        />
       </PieChart>
     </ResponsiveContainer>
   ), [stageData]);
@@ -205,29 +244,36 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
         <XAxis
           dataKey="akad"
-          tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+          tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }}
           axisLine={{ stroke: '#CBD5E1' }}
           tickLine={false}
         />
         <YAxis
           tickFormatter={(val) => formatCompactCurrency(val)}
-          tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+          tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }}
           width={70}
           axisLine={{ stroke: '#CBD5E1' }}
           tickLine={false}
         />
         <Tooltip
           formatter={(value: any) => formatCurrency(Number(value))}
-          contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
-          cursor={{ fill: '#F1F5F9' }}
+          contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', padding: '12px' }}
+          cursor={{ fill: '#F8FAFC' }}
         />
         <Bar
           dataKey="ckpn"
-          fill="#3B82F6"
           name="CKPN (Rp)"
           radius={[6, 6, 0, 0]}
-          barSize={40}
-        />
+          barSize={45}
+        >
+          {akadData.map((entry, index) => (
+            <Cell 
+              key={`cell-${index}`} 
+              fill={PREMIUM_COLORS[index % PREMIUM_COLORS.length]} 
+              className="hover:opacity-85 transition-opacity duration-300 cursor-pointer"
+            />
+          ))}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   ), [akadData]);
@@ -334,14 +380,14 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
           </h2>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-            <div className="bg-white rounded-xl border border-slate-200 shadow-md p-5 transition-shadow hover:shadow-lg">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-md p-5 transition-shadow hover:shadow-lg flex flex-col">
               <div className="flex flex-col md:flex-row md:justify-between md:items-center border-b border-slate-100 pb-3 mb-4">
                 <h3 className="text-sm font-bold text-slate-800 uppercase">
                   SCATTER PLOT: Risk-Adjusted Concentration
                 </h3>
                 <span className="text-xs font-medium text-slate-400 bg-slate-50 px-2 py-1 rounded">Klik titik untuk detail</span>
               </div>
-              <div className="h-[320px] w-full">
+              <div className="flex-1 w-full min-h-[320px]">
                 {scatterChartMemo}
               </div>
             </div>
@@ -353,7 +399,7 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
                     DONUT CHART: Kontribusi CKPN per Stage
                   </h3>
                 </div>
-                <div className="h-[220px] w-full mt-2">
+                <div className="h-[280px] w-full mt-2">
                   {donutChartMemo}
                 </div>
               </div>
@@ -364,7 +410,7 @@ export default function CKPNRekomenIntegrasiKomprehensifView({ initialData , ini
                     BAR CHART: Kontribusi CKPN per Akad Syariah
                   </h3>
                 </div>
-                <div className="h-[220px] w-full mt-2">
+                <div className="h-[280px] w-full mt-2">
                   {barChartMemo}
                 </div>
               </div>

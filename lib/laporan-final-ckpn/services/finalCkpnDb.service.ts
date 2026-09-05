@@ -74,38 +74,17 @@ export async function getLaporanFinalCkpnFromDB(
 
     // Execute User's Custom Query exactly as provided, with WHERE clauses added
     const userQuery = `
-      ;With CKPN_Keseluruhan as (
-      select 
-      COUNT(*) as TotalFasilitasDiproses
-      ,SUM(Outstanding) as TotalUltimateEAD
-      ,SUM(ECL_Final) as TotalCKPN
-      from CKPN_Final where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd),
-      CKPN_Stage1 as (
-      select 
-      SUM(Outstanding) as Total_EAD_Stage1
-      ,SUM(ECL_Final) as Beban_CKPN_Stage1
-      from CKPN_Final where Stage='1' and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-      group by Stage),
-      CKPN_Stage2 as (
-      select
-      SUM(Outstanding) as Total_EAD_Stage2
-      ,SUM(ECL_Final) as Beban_CKPN_Stage2
-      from CKPN_Final where Stage='2' and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-      group by Stage)
-
-      select
-      TotalFasilitasDiproses
+      SELECT TotalFasilitasDiproses
       ,TotalUltimateEAD
       ,TotalCKPN
       ,Total_EAD_Stage1
       ,Beban_CKPN_Stage1
-      ,(Beban_CKPN_Stage1/NULLIF(Total_EAD_Stage1, 0)) * 100 as Beban_CKPN_Stage1_Pct
+      ,Beban_CKPN_Stage1_Pct
       ,Total_EAD_Stage2
       ,Beban_CKPN_Stage2
-      ,(Beban_CKPN_Stage2/NULLIF(Total_EAD_Stage2, 0)) * 100 as Beban_CKPN_Stage2_Pct
-      from CKPN_Keseluruhan
-      left join CKPN_Stage1 on 1=1
-      left join CKPN_Stage2 on 1=1
+      ,Beban_CKPN_Stage2_Pct
+  FROM Report_Backtesting_Laporan_Final_CKPN_Summary 
+  where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
     `;
 
     try {
@@ -161,43 +140,32 @@ export async function getLaporanFinalCkpnFromDB(
   };
 }
 
-export async function searchRekeningFinalCkpn(noRekening: string) {
-  let periodeStart: string;
-  let periodeEnd: string;
+export async function searchRekeningFinalCkpn(noRekening: string, periodeStartParam?: string, periodeEndParam?: string) {
   try {
     const defaultDate = await getDefaultPeriode();
-    periodeStart = defaultDate;
-    periodeEnd = defaultDate;
+    const periodeStart = periodeStartParam || defaultDate;
+    const periodeEnd = periodeEndParam || defaultDate;
 
     const pool = await getPool();
     const query = `
-      ;with Hasil_Hitung as (
-select
-    Nomor_Kontrak as No_Rekening
-    ,b.Kolektibilitas as Kol
-    ,a.Stage
-    ,Outstanding as Ultimate_EAD
-    ,PD as PD_Rate
-    ,LGD as LGD_Rate
-    ,ROUND(Outstanding * PD * LGD,5) as Hasil_Kalkulasi
-	,a.Tanggal_Laporan
-from CKPN_Final a
-inner join Kredit b on a.Nomor_Kontrak = b.Nomor_rekening and a.Tanggal_Laporan = b.Tanggal_Laporan
-)
-select
-    b.*
-    ,CASE 
-        WHEN ABS(Hasil_Kalkulasi - a.ECL_Final) <= 1000 THEN 'MATCH' 
-        ELSE 'NOT MATCH' 
-     END AS Variance_Status
-    ,ABS(Hasil_Kalkulasi - a.ECL_Final) AS Variance_Nominal
-from CKPN_Final a
-inner join Hasil_Hitung b on a.Nomor_Kontrak = b.No_Rekening and a.Tanggal_Laporan = b.Tanggal_Laporan
-where a.Nomor_Kontrak=@NoRekening and a.Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+      SELECT TOP 1
+      No_Rekening
+      ,Kol
+      ,Stage
+      ,Ultimate_EAD
+      ,PD_Rate
+      ,LGD_Rate
+      ,Hasil_Kalkulasi
+      ,Tanggal_Laporan
+      ,Variance_Status
+      ,Variance_Nominal
+  FROM Report_Backtesting_Laporan_Final_CKPN_Detail
+  where No_Rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+  ORDER BY Tanggal_Laporan DESC
     `;
 
     const qData = await pool.request()
-      .input('NoRekening', noRekening)
+      .input('NoRekening', sql.VarChar, noRekening)
       .input("periodeStart", sql.Date, periodeStart)
       .input("periodeEnd", sql.Date, periodeEnd)
       .query(query);

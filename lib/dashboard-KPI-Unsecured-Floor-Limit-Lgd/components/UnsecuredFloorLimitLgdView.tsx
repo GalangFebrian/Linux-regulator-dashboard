@@ -73,11 +73,22 @@ export default function UnsecuredFloorLimitLgdView({
   const totalUnsecuredEad = tableData.reduce((sum, item) => sum + item.unsecuredEad, 0);
 
   const chartData = tableData.map(item => {
+    let securedEad = item.totalEadMacet - item.unsecuredEad;
+    let unsecuredEad = item.unsecuredEad;
+    
+    // Prevent negative values if unsecured > total
+    if (securedEad < 0) {
+      securedEad = 0;
+    }
+    
+    const selisih = Math.max(0, item.totalEadMacet - (securedEad + unsecuredEad));
+
     return {
       segmen: item.segmen,
       // Stacked Bar Data
-      "Secured EAD": item.totalEadMacet - item.unsecuredEad,
-      "Unsecured EAD": item.unsecuredEad,
+      "Secured EAD": securedEad,
+      "Selisih EAD": selisih,
+      "Unsecured EAD": unsecuredEad,
       // Grouped Bar Data
       "Raw LGD (Unsecured)": item.rawLgd,
       "Final Unsecured LGD": item.finalUnsecuredLgd,
@@ -154,13 +165,16 @@ export default function UnsecuredFloorLimitLgdView({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="segmen" tick={{ fontSize: 12, fill: '#334155' }} axisLine={false} tickLine={false} />
                   <YAxis hide />
-                  <Tooltip formatter={(value: any) => formatCurrency(value)} />
+                  <Tooltip formatter={(value: any) => formatCurrency(value)} cursor={{ fill: 'transparent' }} />
                   <Legend iconType="square" wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="Secured EAD" stackId="a" fill="#93c5fd">
-                    <LabelList dataKey="Secured EAD" position="center" formatter={(v: any) => formatCurrency(v)} fill="#1e293b" fontSize={11} fontWeight="bold" />
-                  </Bar>
                   <Bar dataKey="Unsecured EAD" stackId="a" fill="#1e3a8a">
-                    <LabelList dataKey="Unsecured EAD" position="center" formatter={(v: any) => formatCurrency(v)} fill="#ffffff" fontSize={11} fontWeight="bold" />
+                    <LabelList dataKey="Unsecured EAD" position="center" formatter={(v: any) => v > 0 ? formatCurrency(v) : ''} fill="#ffffff" fontSize={11} fontWeight="bold" />
+                  </Bar>
+                  <Bar dataKey="Selisih EAD" stackId="a" fill="#0d9488">
+                    <LabelList dataKey="Selisih EAD" position="center" formatter={(v: any) => v > 0 ? formatCurrency(v) : ''} fill="#ffffff" fontSize={11} fontWeight="bold" />
+                  </Bar>
+                  <Bar dataKey="Secured EAD" stackId="a" fill="#93c5fd">
+                    <LabelList dataKey="Secured EAD" position="center" formatter={(v: any) => v > 0 ? formatCurrency(v) : ''} fill="#1e293b" fontSize={11} fontWeight="bold" />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -178,7 +192,7 @@ export default function UnsecuredFloorLimitLgdView({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="segmen" tick={{ fontSize: 12, fill: '#334155' }} axisLine={false} tickLine={false} />
                   <YAxis hide domain={[0, 1]} />
-                  <Tooltip formatter={(value: any) => formatPercent(value)} />
+                  <Tooltip formatter={(value: any, name: any) => name === 'floorLine' ? formatPercentRound(value) : formatPercentRound(value)} cursor={{ fill: 'transparent' }} />
                   <Legend iconType="square" wrapperStyle={{ fontSize: '12px' }} />
                   <ReferenceLine y={unsecuredFloorValue} stroke="#ef4444" strokeDasharray="3 3">
                     <Label value={`Unsecured Floor: ${formatPercent(unsecuredFloorValue)}`} position="insideTopRight" fill="#ef4444" fontSize={11} fontWeight="bold" />

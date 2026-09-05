@@ -42,7 +42,7 @@ export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloo
   }
 
   // 2. Fetch Segments List
-  const qSegmen = await pool.request().query(`select name from segment where KodeForm='LGD'`);
+  const qSegmen = await pool.request().query(`select LTRIM(SUBSTRING([name], CHARINDEX('-', [name]) + 1, LEN([name]))) from segment where KodeForm='LGD' and id!='99'`);
   const segments = qSegmen.recordset.map((r: any) => r.name);
 
   // Use the exact SQL script provided by the user

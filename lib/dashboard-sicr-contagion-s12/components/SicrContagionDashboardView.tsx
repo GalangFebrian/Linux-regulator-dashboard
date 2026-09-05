@@ -193,7 +193,15 @@ export default function SicrContagionDashboardView({
             STAGE 2 MIGRATION RATE <span className="lowercase font-normal text-slate-200">(MoM Trend)</span>
           </div>
           <div className="flex-1 flex flex-col justify-center items-center py-6 px-4">
-            <div className="text-3xl md:text-4xl font-bold text-emerald-600">{migrationRate > 0 ? "+" : ""}{migrationRate.toFixed(2).replace('.', ',')}%</div>
+            <div className={`text-3xl md:text-4xl font-bold flex items-center gap-2 ${
+              migrationRate < 0 ? 'text-[#00A651]' : migrationRate > 0 ? 'text-[#DC2626]' : 'text-slate-800'
+            }`}>
+              {migrationRate < 0 && <span style={{ fontSize: '0.7em' }}>▼</span>}
+              {migrationRate > 0 && <span style={{ fontSize: '0.7em' }}>▲</span>}
+              <span>
+                {Math.abs(migrationRate).toFixed(2).replace('.', ',')}%
+              </span>
+            </div>
           </div>
         </div>
 

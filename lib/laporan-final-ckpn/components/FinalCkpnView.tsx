@@ -94,7 +94,7 @@ export default function FinalCkpnView({ initialData , initialTheme }: { initialD
     if (!searchRekening) return;
     setIsSearching(true);
     try {
-      const response = await fetch(`/api/report/laporan-final-ckpn/search?noRekening=${searchRekening}`);
+      const response = await fetch(`/api/report/laporan-final-ckpn/search?noRekening=${searchRekening}&periodeStart=${startDate}&periodeEnd=${endDate}`);
       if (response.ok) {
         const data = await response.json();
         setSampelAuditData({

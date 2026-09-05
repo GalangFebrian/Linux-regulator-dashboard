@@ -33,7 +33,13 @@ export async function getLaporanHaircutAgunanFromDB(
   `;
 
   const conditions = [];
-  if (segmen !== "ALL") conditions.push("Segmen_Pembiayaan = @segmen");
+  let filterSegmen = segmen;
+  if (segmen !== "ALL") {
+    if (filterSegmen.includes("-")) {
+      filterSegmen = filterSegmen.substring(filterSegmen.indexOf("-") + 1).trim();
+    }
+    conditions.push("Segmen_Pembiayaan = @segmenClean");
+  }
   if (agunan !== "ALL") conditions.push("Tipe_Agunan = @agunan");
 
   if (conditions.length > 0) {
@@ -43,7 +49,7 @@ export async function getLaporanHaircutAgunanFromDB(
   query += " ORDER BY Segmen_Pembiayaan ASC";
 
   const q = await pool.request()
-    .input('segmen', segmen)
+    .input('segmenClean', filterSegmen)
     .input('agunan', agunan)
     .query(query);
 

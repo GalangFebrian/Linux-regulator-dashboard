@@ -4,6 +4,8 @@ import { searchRekeningFinalCkpn } from "@/lib/laporan-final-ckpn/services/final
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const noRekening = searchParams.get("noRekening");
+  const periodeStart = searchParams.get("periodeStart") || undefined;
+  const periodeEnd = searchParams.get("periodeEnd") || undefined;
 
   if (!noRekening) {
     return NextResponse.json(
@@ -13,7 +15,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = await searchRekeningFinalCkpn(noRekening);
+    const data = await searchRekeningFinalCkpn(noRekening, periodeStart, periodeEnd);
     if (!data) {
       return NextResponse.json(
         { error: "Data not found for the given noRekening" },

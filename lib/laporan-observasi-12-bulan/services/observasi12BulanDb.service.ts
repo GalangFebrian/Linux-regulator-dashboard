@@ -143,7 +143,7 @@ from Report_Backtesting_PD_Jendela_Observasi_12Bulan where Posisi_Awal=@PeriodeD
         turunKolektibilitas: turunKolek,
       }
     },
-    pernyataanKepatuhan: `Sistem menyatakan bahwa seluruh ${totalAwal.toLocaleString('id-ID')} rekening telah dilakukan pemindaian hingga batas akhir tanggal observasi. Data pada tabel 'tr_actual_default_tracking' telah dikunci dan siap digunakan oleh modul Statistik.`
+    pernyataanKepatuhan: `Sistem menyatakan bahwa seluruh ${totalAwal.toLocaleString('id-ID')} rekening telah dilakukan pemindaian hingga batas akhir tanggal observasi. Data telah dikunci dan siap digunakan oleh modul Statistik.`
   };
 }
 

@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ReportRincianRecoveryLgdData } from "@/lib/laporan-rincian-komponen-recovery-LGD/types/rincianRecoveryLgd";
-import { FileSpreadsheet, Filter, Search, Download, FileText, ChevronDown } from "lucide-react";
+import { FileSpreadsheet, Filter, Search, Download, FileText, ChevronDown, AlertTriangle } from "lucide-react";
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat("id-ID", {
@@ -287,9 +287,10 @@ export default function RincianKomponenRecoveryLgdView({
         </div>
         {/* Catatan Audit Footer */}
         <div className="px-4 md:px-8">
-          <div className="mt-4 p-4 border border-slate-200 bg-slate-50 rounded">
-            <p className="text-xs text-slate-700 font-medium">
-              <span className="text-[#DC2626] font-bold">* CATATAN AUDIT:</span> Laporan ini murni memproses fasilitas gagal bayar di Stage 2. Seluruh komponen pemulihan didasarkan pada penerimaan kas riil dan likuidasi agunan tanpa perhitungan diskonto (bunga/riba) fiktif.
+          <div className="mt-4 bg-[#f8fafc] border border-slate-300 rounded-md p-5 flex items-start gap-4 shadow-sm mb-4">
+            <AlertTriangle className="text-slate-800 flex-shrink-0 mt-1" size={28} strokeWidth={2} />
+            <p className="text-base md:text-lg text-slate-800 font-medium leading-relaxed">
+              <span className="font-bold text-red-600">* CATATAN AUDIT:</span> Laporan ini murni memproses fasilitas gagal bayar di Stage 2. Seluruh komponen pemulihan didasarkan pada penerimaan kas riil dan likuidasi agunan tanpa perhitungan diskonto (bunga/riba) fiktif.
             </p>
           </div>
         </div>
