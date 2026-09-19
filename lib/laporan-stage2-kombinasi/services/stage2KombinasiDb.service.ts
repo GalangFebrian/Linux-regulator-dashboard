@@ -51,21 +51,22 @@ export async function getLaporanStage2KombinasiFromDB(
   const todayDate = `${now.getFullYear()}-${padNow(now.getMonth() + 1)}-${padNow(now.getDate())}`;
   const rawTanggalCetak = cetakDateParam || todayDate;
 
-  let Total_Fasilitas = 15620;
-  let Total_Bucket2 = 1270;
-  let RataRata_PD = 100;
+  let Total_Fasilitas = 0;
+  let Total_Bucket2 = 0;
+  let RataRata_PD = 0;
   let MacetPD_Kurang100 = 0;
 
   try {
     const pool = await getPool();
     const query = `
       select
-      COUNT(*) as Total_Fasilitas
-      ,COUNT(*) as Fasilitas_Stage2
-      ,COUNT(*) as Total_Bucket2
-      ,ISNULL(AVG(CONVERT(NUMERIC(18,0),PD)) * 100,0) as RataRata_PD
-      ,ISNULL(SUM(CASE WHEN CONVERT(NUMERIC(18,0),PD) < 1 THEN 1 END),0) AS MacetPD_Kurang100
-      from CKPN_Final where Stage='2' and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd 
+      Total_Fasilitas,
+      Fasilitas_Stage2,
+      Total_Bucket2,
+      RataRata_PD,
+      MacetPD_Kurang100    
+      from Report_Backtesting_CKPN_Laporan_Stage2_Underperforming_Summary
+      where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd 
     `;
     const result = await pool.request()
       .input('periodeStart', rawPeriodeStart)
@@ -98,23 +99,25 @@ export async function getLaporanStage2KombinasiFromDB(
     try {
       const pool = await getPool();
       const sampleQuery = `
-        select  
-        Nomor_Kontrak as No_Rekening
-        ,CONCAT(DPD,' Hari') as DPD
-        ,DPD as Raw_DPD
-        ,AVG(CONVERT(NUMERIC(18,0),PD)) * 100 as Assigned_PD_Rate
-        from CKPN_Final where Stage='2' and Nomor_Kontrak = @NoRekening
-        group by Nomor_Kontrak,DPD
+        select
+        No_Rekening,
+        DPD,
+        Raw_DPD,
+        Assigned_PD_Rate
+        from Report_Backtesting_CKPN_Laporan_Stage2_Underperforming_Detail
+        where No_Rekening = @NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
       `;
       const sResult = await pool.request()
         .input('NoRekening', noRekeningParam)
+        .input('periodeStart', rawPeriodeStart)
+        .input('periodeEnd', rawPeriodeEnd)
         .query(sampleQuery);
 
       if (sResult.recordset.length > 0) {
         const row = sResult.recordset[0];
         const rawDpd = parseInt(row.Raw_DPD || 0, 10);
         const assignedPd = parseFloat(row.Assigned_PD_Rate || 0);
-        
+
         const sampleObj = {
           noRekening: row.No_Rekening || "-",
           sektorRiil: "-", // Not in query

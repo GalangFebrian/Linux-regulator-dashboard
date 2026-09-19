@@ -14,5 +14,9 @@ export async function GET(request: NextRequest) {
 
   const data = await getLaporanStage2KombinasiFromDB(periodeStart, periodeEnd, cetakDate, noRekening);
   
+  if (data.sampelAudit.sampel1.noRekening === "-" && data.sampelAudit.sampel2.noRekening === "-") {
+    return NextResponse.json({ error: "Data tidak ditemukan" }, { status: 404 });
+  }
+
   return NextResponse.json(data.sampelAudit);
 }

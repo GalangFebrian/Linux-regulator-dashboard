@@ -44,28 +44,20 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
     const limit = limitMatch ? parseInt(limitMatch[1], 10) : 100;
 
     const query = `
-      WITH Sample_Data AS (
-          SELECT TOP ${limit} * FROM CKPN_Final where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-      ),
-      Summary_Data AS (
-          SELECT 
-              COUNT(*) as TotalFasilitasDiproses,
-              SUM(Outstanding) as TotalUltimateEAD,
-              SUM(ECL_Final) as Total_SystemCKPN,
-              SUM(Outstanding * PD * LGD) as Total_HitungUlang 
-          FROM Sample_Data
-      )
-      SELECT
-          s.*
-          ,a.Nomor_Kontrak
-          ,Stage
-          ,a.Outstanding
-          ,ROUND(a.PD,2) as PD
-	,ROUND(a.LGD,2) as LGD
-          ,Convert(Numeric(18,2),Outstanding * PD * LGD) as Recalculated
-          ,a.ECL_Final
-      FROM Sample_Data a
-      CROSS JOIN Summary_Data s
+      select TOP ${limit}
+      TotalFasilitasDiproses,
+      TotalUltimateEAD,
+      Total_SystemCKPN,
+      Total_HitungUlang,
+      Nomor_Kontrak,
+      Stage,
+      Outstanding,
+      PD,
+      LGD,
+      Recalculated,
+      ECL_Final
+      from Report_Backtesting_CKPN_Recalculation_Test
+      where Tanggal_laporan BETWEEN @periodeStart AND @periodeEnd
     `;
     const result = await request.query(query);
     recordset = result.recordset || [];

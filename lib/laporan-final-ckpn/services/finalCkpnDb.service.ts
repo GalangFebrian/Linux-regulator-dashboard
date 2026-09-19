@@ -83,7 +83,7 @@ export async function getLaporanFinalCkpnFromDB(
       ,Total_EAD_Stage2
       ,Beban_CKPN_Stage2
       ,Beban_CKPN_Stage2_Pct
-  FROM Report_Backtesting_Laporan_Final_CKPN_Summary 
+  FROM Report_Backtesting_CKPN_Laporan_Final_CKPN_Summary 
   where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
     `;
 
@@ -159,7 +159,7 @@ export async function searchRekeningFinalCkpn(noRekening: string, periodeStartPa
       ,Tanggal_Laporan
       ,Variance_Status
       ,Variance_Nominal
-  FROM Report_Backtesting_Laporan_Final_CKPN_Detail
+  FROM Report_Backtesting_CKPN_Laporan_Final_CKPN_Detail
   where No_Rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
   ORDER BY Tanggal_Laporan DESC
     `;

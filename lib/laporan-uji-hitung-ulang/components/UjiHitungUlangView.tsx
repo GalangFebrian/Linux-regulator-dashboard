@@ -83,7 +83,7 @@ export default function UjiHitungUlangView({ initialData , initialTheme }: { ini
         [`   - Total System CKPN (LGD Engine)         : Rp ${ekstraksi?.totalSystemCkpn.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
         [`   - Total Hitung Ulang (EAD x PD x LGD)    : Rp ${ekstraksi?.totalHitungUlang.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`],
         ["   -----------------------------------------------------------------------------"],
-        [`   - SELISIH (VARIANCE) KESELURUHAN         : Rp ${ekstraksi?.selisihKeseluruhan.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (MATCH)`],
+        [`   - SELISIH (VARIANCE) KESELURUHAN         : Rp ${ekstraksi?.selisihKeseluruhan.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${(ekstraksi?.selisihKeseluruhan || 0) <= 1000 ? "MATCH" : "NOT MATCH"})`],
         [""],
         [""],
         ["B. RINCIAN SAMPEL AUDIT UJI PETIK (EXTRACTED VOUCHING)"],
@@ -330,11 +330,13 @@ export default function UjiHitungUlangView({ initialData , initialTheme }: { ini
                     <span className="font-bold">{formatCurrency(ekstraksi?.totalHitungUlang || 0)}</span>
                   </div>
                   <div className="border-t border-slate-300 my-2"></div>
-                  <div className="flex flex-col md:flex-row justify-between items-center text-slate-800 bg-green-50 p-2 rounded border border-green-200">
+                  <div className={`flex flex-col md:flex-row justify-between items-center text-slate-800 ${((ekstraksi?.selisihKeseluruhan || 0) <= 1000) ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} p-2 rounded border`}>
                     <span className="font-bold uppercase">- SELISIH (VARIANCE) KESELURUHAN</span>
-                    <span className="font-black text-green-700 flex items-center gap-2">
+                    <span className={`font-black flex items-center gap-2 ${((ekstraksi?.selisihKeseluruhan || 0) <= 1000) ? 'text-green-700' : 'text-red-700'}`}>
                       {formatCurrency(ekstraksi?.selisihKeseluruhan || 0)}
-                      <span className="bg-green-100 px-2 py-0.5 rounded border border-green-300 text-xs font-bold">(MATCH)</span>
+                      <span className={`${((ekstraksi?.selisihKeseluruhan || 0) <= 1000) ? 'bg-green-100 border-green-300' : 'bg-red-100 border-red-300'} px-2 py-0.5 rounded border text-xs font-bold`}>
+                        ({(ekstraksi?.selisihKeseluruhan || 0) <= 1000 ? "MATCH" : "NOT MATCH"})
+                      </span>
                     </span>
                   </div>
                 </div>

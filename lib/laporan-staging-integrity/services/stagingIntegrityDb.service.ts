@@ -55,37 +55,15 @@ export async function getLaporanStagingIntegrityFromDB(
     }
 
     const userQuery = `
-      ;with TotalPortofolio as (
-select 
-COUNT(*) as TotalPortofolio
-from Kredit where Kondisi='00' and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
-,Total_Fasilitas_Stage1 as (
-select 
-COUNT(*) as Total_Fasilitas_Stage1
-from Kredit where Kondisi='00' and Stage='1' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
-,Total_Fasilitas_Stage2 as (
-select 
-COUNT(*) as Total_Fasilitas_Stage2
-from Kredit where Kondisi='00' and Stage='2' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
-,FasilitasStage1_DPD30 as (
-select 
-COUNT(*) as FasilitasStage1_DPD30
-from Kredit where Kondisi='00' and Stage='1' and DPD > '30' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
-,FasilitasStage1_Restrukturisasi as (
-select 
-COUNT(*) as FasilitasStage1_Restrukturisasi
-from Kredit where Kondisi='00' and Stage='1' and isnull(Tanggal_Restrukturisasi,'1900-01-01')!='1900-01-01' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
-,FasilitasStage1_DPD60 as (
-select 
-COUNT(*) as FasilitasStage1_DPD60
-from Kredit where Kondisi='00' and Stage='1' and DPD Between '60' and '90' and  Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd)
-
-select * from TotalPortofolio
-,Total_Fasilitas_Stage1
-,Total_Fasilitas_Stage2
-,FasilitasStage1_DPD30
-,FasilitasStage1_Restrukturisasi
-,FasilitasStage1_DPD60
+      Select 
+        TotalPortofolio,
+        Total_Fasilitas_Stage1,
+        Total_Fasilitas_Stage2,
+        FasilitasStage1_DPD30,
+        FasilitasStage1_Restrukturisasi,
+        FasilitasStage1_DPD60
+        From Report_Backtesting_CKPN_Laporan_Stage1_Performing_Summary
+        where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
     `;
 
     try {
@@ -154,15 +132,16 @@ export async function searchRekeningStagingIntegrity(noRekening: string, periode
   try {
     const pool = await getPool();
     const query = `
-      select
-      Nomor_rekening
-      ,DPD
-      ,Kolektibilitas
-      ,CASE WHEN isnull(Tanggal_Restrukturisasi,'1900-01-01')!='1900-01-01' THEN 'TRUE' ELSE 'FALSE' END AS Status_Restrukturisasi
-      ,CASE WHEN DPD Between '60' and '90' THEN 'TRUE' ELSE 'FALSE' END AS Status_WatchlistInternal
-      ,CASE WHEN Stage='1' THEN 'Negatif (Kinerja debitur baik)' ELSE 'Positif (Kinerja debitur buruk)' END AS Deteksi_SICR
-      ,CASE WHEN Stage='1' THEN 'STAGE 1 (Performing)' ELSE 'STAGE 2 (Not Performing)' END AS Alokasi_PSAK_Stage
-      from Kredit where Kondisi='00' and Nomor_rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+      select TOP 1
+        Nomor_rekening,
+        DPD,
+        Kolektibilitas,
+        Status_Restrukturisasi,
+        Status_WatchlistInternal,
+        Deteksi_SICR,
+        Alokasi_PSAK_Stage
+        from Report_Backtesting_CKPN_Laporan_Stage1_Performing_Detail
+        where Nomor_rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
     `;
 
     const result = await pool.request()
