@@ -13,16 +13,16 @@ export async function getLaporanUjiMevSyariahFromDB(
 
   try {
     const pool = await getPool();
-    const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      bankName = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      bankName = qBank.rows[0].KETERANGAN;
     }
 
     if (!finalPeriodeStart || !finalPeriodeEnd) {
       try {
-        const defaultDateQuery = await pool.request().query(`select FORMAT(EOMONTH(DATEADD(m,-1,DateNow)), 'yyyy-MM-dd') as DateNow from Ref_CurrentDate`);
-        if (defaultDateQuery.recordset.length > 0 && defaultDateQuery.recordset[0].DateNow) {
-          const dbDate = defaultDateQuery.recordset[0].DateNow;
+        const defaultDateQuery = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
+        if (defaultDateQuery.rows.length > 0 && defaultDateQuery.rows[0].DateNow) {
+          const dbDate = defaultDateQuery.rows[0].DateNow;
           if (!finalPeriodeStart) finalPeriodeStart = dbDate;
           if (!finalPeriodeEnd) finalPeriodeEnd = dbDate;
         }
@@ -94,11 +94,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

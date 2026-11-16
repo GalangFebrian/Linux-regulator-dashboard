@@ -48,15 +48,15 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
 
   let theme = null;
   try {
-    const qTheme = await pool.request().query(`
+    const qTheme = await pool.query(`
       select 
         id, theme_name, is_active, color_bg_header, color_text_primary, 
         color_text_muted, color_bg_box, color_border, color_accent, updated_at
-      From Ref_Dashboard_Theme 
-      where is_active = 1
+      from ref_dashboard_theme 
+      where is_active = true
     `);
-    if (qTheme.recordset.length > 0) {
-      theme = qTheme.recordset[0];
+    if (qTheme.rows.length > 0) {
+      theme = qTheme.rows[0];
     }
   } catch (e) {
     console.error("Failed to fetch theme:", e);
@@ -73,19 +73,19 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
     const query = `
       select 
       distinct
-      Stage1_Asli,
-      Contagion,
-      Stage1_Final,
-      Stage2_Asli,
-      Stage2_HasilContagion,
-      Stage2_Final
-      from DashBoard_EAD_KPI_SICR_Contagion_StagingReport where Tanggal_Laporan=@PeriodeData
+      stage1_asli,
+      contagion,
+      stage1_final,
+      stage2_asli,
+      stage2_hasilcontagion,
+      stage2_final
+      from dashboard_ead_kpi_sicr_contagion_stagingreport where tanggal_laporan=@PeriodeData
     `;
 
     const qData = await req.query(query);
 
-    if (qData.recordset && qData.recordset.length > 0) {
-      const row = qData.recordset[0];
+    if (qData.rows && qData.rows.length > 0) {
+      const row = qData.rows[0];
       const s1Final = parseFloat(row.Stage1_Final) || 0;
       const s2Asli = parseFloat(row.Stage2_Asli) || 0;
       const s2Contagion = parseFloat(row.Stage2_HasilContagion) || 0;
@@ -96,14 +96,14 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
         const migQuery = `
           select
           distinct
-          MigrationRate
-          from DashBoard_EAD_KPI_SICR_Contagion_StagingReport where Tanggal_Laporan=@PeriodeData
+          migrationrate
+          from dashboard_ead_kpi_sicr_contagion_stagingreport where tanggal_laporan=@PeriodeData
         `;
         const migData = await pool.request()
           .input("PeriodeData", periode)
           .query(migQuery);
-        if (migData.recordset && migData.recordset.length > 0) {
-          fetchedMigrationRate = parseFloat(migData.recordset[0].MigrationRate) || 0;
+        if (migData.rows && migData.rows.length > 0) {
+          fetchedMigrationRate = parseFloat(migData.rows[0].MigrationRate) || 0;
         }
       } catch (err) {
         console.error("Migration rate query failed", err);
@@ -135,13 +135,13 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
 
   const tableQuery = `
       select
-      CIF,
-      Nama_Debitur,
-      EAD_S2_ASLI,
-      EAD_S1_TERTULAR,
-      EAD_S2_FINAL,
-      ALASAN_TRIGER_SICR
-      from DashBoard_EAD_KPI_SICR_Contagion_StagingReport where Tanggal_Laporan=@PeriodeData
+      cif,
+      nama_debitur,
+      ead_s2_asli,
+      ead_s1_tertular,
+      ead_s2_final,
+      alasan_triger_sicr
+      from dashboard_ead_kpi_sicr_contagion_stagingreport where tanggal_laporan=@PeriodeData
     `;
 
   // Setup input for table query
@@ -151,8 +151,8 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
   let fetchedTableData: any[] = [];
   try {
     const tableRes = await tableReq.query(tableQuery);
-    if (tableRes.recordset) {
-      fetchedTableData = tableRes.recordset.map((r: any) => ({
+    if (tableRes.rows) {
+      fetchedTableData = tableRes.rows.map((r: any) => ({
         cif: r.CIF || "-",
         namaNasabah: r.Nama_Debitur || "-",
         eadS2Asli: parseFloat(r.EAD_S2_ASLI) || 0,
@@ -167,9 +167,9 @@ export async function getSicrContagionData(periode: string, branch: string = "KO
 
   let namaBank = "PT MADANI INTELSYSDATA"; // Fallback
   try {
-    const qBank = await pool.request().query(`select KETERANGAN from Ref_NamaBank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      namaBank = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan from ref_namabank`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      namaBank = qBank.rows[0].KETERANGAN;
     }
   } catch (e) { }
 
@@ -187,11 +187,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

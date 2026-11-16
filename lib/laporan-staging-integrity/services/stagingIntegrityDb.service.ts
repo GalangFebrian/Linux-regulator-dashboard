@@ -1,15 +1,15 @@
 import { getPool } from "@/lib/db";
 import { ReportStagingIntegrityData } from "@/lib/laporan-staging-integrity/types/stagingIntegrity";
-import sql from "mssql";
+
 export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
-    const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const q = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
-    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
-      return q.recordset[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].DateNow) {
+      return q.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -49,31 +49,31 @@ export async function getLaporanStagingIntegrityFromDB(
 
   try {
     const pool = await getPool();
-    const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      bankName = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      bankName = qBank.rows[0].KETERANGAN;
     }
 
     const userQuery = `
-      Select 
-        TotalPortofolio,
-        Total_Fasilitas_Stage1,
-        Total_Fasilitas_Stage2,
-        FasilitasStage1_DPD30,
-        FasilitasStage1_Restrukturisasi,
-        FasilitasStage1_DPD60
-        From Report_Backtesting_CKPN_Laporan_Stage1_Performing_Summary
-        where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+      select 
+        totalportofolio,
+        total_fasilitas_stage1,
+        total_fasilitas_stage2,
+        fasilitasstage1_dpd30,
+        fasilitasstage1_restrukturisasi,
+        fasilitasstage1_dpd60
+        from report_backtesting_ckpn_laporan_stage1_performing_summary
+        where tanggal_laporan between @periodeStart and @periodeEnd
     `;
 
     try {
       const qData = await pool.request()
-        .input("periodeStart", sql.Date, periodeStart)
-        .input("periodeEnd", sql.Date, periodeEnd)
+        .input("periodeStart", '' /* sql.Date */, periodeStart)
+        .input("periodeEnd", '' /* sql.Date */, periodeEnd)
         .query(userQuery);
 
-      if (qData.recordset && qData.recordset.length > 0) {
-        const row = qData.recordset[0];
+      if (qData.rows && qData.rows.length > 0) {
+        const row = qData.rows[0];
         const totalStage1 = Number(row.Total_Fasilitas_Stage1) || 0;
         const keputusan = `Seluruh ${totalStage1} fasilitas di Stage 1 secara sah ditetapkan menggunakan parameter "12_MONTH_PD". Tidak ada pencadangan (ECL) yang understated.`;
 
@@ -132,26 +132,25 @@ export async function searchRekeningStagingIntegrity(noRekening: string, periode
   try {
     const pool = await getPool();
     const query = `
-      select TOP 1
-        Nomor_rekening,
-        DPD,
-        Kolektibilitas,
-        Status_Restrukturisasi,
-        Status_WatchlistInternal,
-        Deteksi_SICR,
-        Alokasi_PSAK_Stage
-        from Report_Backtesting_CKPN_Laporan_Stage1_Performing_Detail
-        where Nomor_rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+      select nomor_rekening,
+        dpd,
+        kolektibilitas,
+        status_restrukturisasi,
+        status_watchlistinternal,
+        deteksi_sicr,
+        alokasi_psak_stage
+         from report_backtesting_ckpn_laporan_stage1_performing_detail limit 1
+        where nomor_rekening=@NoRekening and tanggal_laporan between @periodeStart and @periodeEnd
     `;
 
     const result = await pool.request()
-      .input("NoRekening", sql.VarChar, noRekening)
-      .input("periodeStart", sql.Date, periodeStart)
-      .input("periodeEnd", sql.Date, periodeEnd)
+      .input("NoRekening", '' /* sql.VarChar */, noRekening)
+      .input("periodeStart", '' /* sql.Date */, periodeStart)
+      .input("periodeEnd", '' /* sql.Date */, periodeEnd)
       .query(query);
 
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
     return null;
   } catch (error) {
@@ -165,11 +164,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

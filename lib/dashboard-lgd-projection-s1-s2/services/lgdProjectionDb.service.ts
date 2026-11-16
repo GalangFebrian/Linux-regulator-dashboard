@@ -18,37 +18,37 @@ export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData
 
     let theme = null;
     try {
-      const qTheme = await pool.request().query(`
+      const qTheme = await pool.query(`
         select 
           id, theme_name, is_active, color_bg_header, color_text_primary, 
           color_text_muted, color_bg_box, color_border, color_accent, updated_at
-        From Ref_Dashboard_Theme 
-        where is_active = 1
+        from ref_dashboard_theme 
+        where is_active = true
       `);
-      if (qTheme.recordset.length > 0) {
-        theme = qTheme.recordset[0];
+      if (qTheme.rows.length > 0) {
+        theme = qTheme.rows[0];
       }
     } catch (e) {
       console.error("Failed to fetch theme:", e);
     }
 
     // Fetch Posisi Data
-    const qDate = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const qDate = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
 
     let posisiData = "31-Jul-2026"; // Fallback
-    if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-      posisiData = qDate.recordset[0].DateNow;
+    if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+      posisiData = qDate.rows[0].DateNow;
     }
 
     // Fetch Jenis Akad
-    const qAkad = await pool.request().query(`
-      select SANDI, KETERANGAN from Ref_JenisAkad where KETERANGAN is not null
+    const qAkad = await pool.query(`
+      select sandi, keterangan from ref_jenisakad where keterangan is not null
     `);
 
-    const akadList: AkadItem[] = qAkad.recordset.map((row: any) => ({
+    const akadList: AkadItem[] = qAkad.rows.map((row: any) => ({
       sandi: row.SANDI,
       keterangan: row.KETERANGAN
     }));
@@ -61,9 +61,9 @@ export async function getLgdProjectionFilters(): Promise<LgdProjectionFilterData
     // Fetch Nama Bank
     let namaBank = "PT MADANI INTELSYSDATA"; // Fallback
     try {
-      const qBank = await pool.request().query(`select KETERANGAN from Ref_NamaBank`);
-      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-        namaBank = qBank.recordset[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan from ref_namabank`);
+      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+        namaBank = qBank.rows[0].KETERANGAN;
       }
     } catch (e) {
       console.error("Failed to fetch Ref_NamaBank:", e);
@@ -121,30 +121,30 @@ export async function getLgdProjectionExecutiveSummary(akad: string, periode: st
       req.input("Akad", akad);
     }
 
-    const querySummary = `
+    const querySummary =  `
       select 
-       sum(startDefaultBalance) as Total_EAD_Default 
-       ,sum(LGDFinalRate*persenProrate) * 100 as Projected_AVG_LGD
-       ,sum(evaluationDateBalance-pv_collateral_recovery) as Total_Projected_Loss
-      from LGD_Calculation_Detail
-      where tanggalLaporan=@PeriodeLaporan ${akadFilter}
+       sum(startdefaultbalance) as total_ead_default 
+       ,sum(lgdfinalrate*persenprorate) * 100 as projected_avg_lgd
+       ,sum(evaluationdatebalance-pv_collateral_recovery) as total_projected_loss
+      from lgd_calculation_detail
+      where tanggallaporan=@PeriodeLaporan ${akadFilter}
     `;
 
     const qDataSummary = await req.query(querySummary);
-    const summaryRow = qDataSummary.recordset.length > 0 ? qDataSummary.recordset[0] : {};
+    const summaryRow = qDataSummary.rows.length > 0 ? qDataSummary.rows[0] : {};
 
     const totalEad = parseFloat(summaryRow.Total_EAD_Default) || 0;
     const projectedAvgLgd = parseFloat(summaryRow.Projected_AVG_LGD) || 0;
     const totalProjectedLoss = parseFloat(summaryRow.Total_Projected_Loss) || 0;
 
-    const queryAlert = `
-      select count(*) as UNSECURED_FLOOR_ALERT 
-      from LGD_Calculation_Detail 
-      where LGDRate<base_lgd_unsecured and tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+    const queryAlert =  `
+      select count(*) as unsecured_floor_alert 
+      from lgd_calculation_detail 
+      where lgdrate<base_lgd_unsecured and tanggallaporan=@PeriodeLaporan ${akadFilterAlert}
     `;
 
     const qDataAlert = await req.query(queryAlert);
-    const unsecuredFloorAlert = qDataAlert.recordset.length > 0 ? (parseInt(qDataAlert.recordset[0].UNSECURED_FLOOR_ALERT, 10) || 0) : 0;
+    const unsecuredFloorAlert = qDataAlert.rows.length > 0 ? (parseInt(qDataAlert.rows[0].UNSECURED_FLOOR_ALERT, 10) || 0) : 0;
 
     return {
       totalEad,
@@ -165,22 +165,22 @@ export async function getLgdProjectionWatchlist(akad: string, periode: string): 
     req.input("PeriodeLaporan", periode);
 
     let query = `
-      select cifNo
-      ,nomorRekening
+      select cifno
+      ,nomorrekening
       ,c.name as segmen
-      ,startDefaultBalance as Exposure_at_Default
-      ,evaluationDateBalance as Current_Exposure
-      ,pv_cash_recovery as Cash_Recovery
-      ,pv_collateral_recovery as Collateral_Recovery
-      ,LGDcashRecoveryRate as LGD_Cash_Recovery
-      ,LGDcollateralRecoveryRate as LGD_Collateral_Recovery
-      ,LGDRate as LGD_Before_Usecured_Floor
-      ,LGDFinalRate as LGD_Final
-      ,ISNULL(b.Stage,'2') Stage
-      from LGD_Calculation_Detail a
-      left join Kredit b on a.nomorRekening=b.Nomor_rekening
-      left join (select * from segment where KodeForm='LGD') c on a.segmen = c.id
-      where tanggalLaporan=@PeriodeLaporan 
+      ,startdefaultbalance as exposure_at_default
+      ,evaluationdatebalance as current_exposure
+      ,pv_cash_recovery as cash_recovery
+      ,pv_collateral_recovery as collateral_recovery
+      ,lgdcashrecoveryrate as lgd_cash_recovery
+      ,lgdcollateralrecoveryrate as lgd_collateral_recovery
+      ,lgdrate as lgd_before_usecured_floor
+      ,lgdfinalrate as lgd_final
+      ,coalesce(b.stage,'2') stage
+      from lgd_calculation_detail a
+      left join kredit b on a.nomorrekening=b.nomor_rekening
+      left join (select * from segment where kodeform='LGD') c on a.segmen = c.id
+      where tanggallaporan=@PeriodeLaporan 
     `;
 
     if (akad && akad !== "ALL") {
@@ -190,7 +190,7 @@ export async function getLgdProjectionWatchlist(akad: string, periode: string): 
 
     const qData = await req.query(query);
 
-    return qData.recordset.map((row: any) => {
+    return qData.rows.map((row: any) => {
       return {
         cif: row.cifNo || "-",
         nomorRekening: row.nomorRekening || "-",
@@ -237,18 +237,18 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
       req.input("Akad", akad);
     }
 
-    const query1 = `
+    const query1 =  `
       select 
-      b.lgd_method as Flag
-      ,count(*) Jml
-      from LGD_Calculation_Detail a
-      left join ms_ecl_akad_parameter b on a.jenisAkad=b.akad_code
-      where tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+      b.lgd_method as flag
+      ,count(*) jml
+      from lgd_calculation_detail a
+      left join ms_ecl_akad_parameter b on a.jenisakad=b.akad_code
+      where tanggallaporan=@PeriodeLaporan ${akadFilterAlert}
       group by lgd_method
     `;
 
     const qData1 = await req.query(query1);
-    const rawData1 = qData1.recordset;
+    const rawData1 = qData1.rows;
 
     let total1 = 0;
     rawData1.forEach((row: any) => total1 += (parseInt(row.Jml, 10) || 0));
@@ -271,14 +271,14 @@ export async function getLgdProjectionDonutData(akad: string, periode: string): 
       }
     });
 
-    const query2 = `
-      select 'CASH RECOVERY' as Flag, sum(pv_cash_recovery) as Jml from LGD_Calculation_Detail where Flag like '%Cash%' and tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+    const query2 =  `
+      select 'CASH RECOVERY' as flag, sum(pv_cash_recovery) as jml from lgd_calculation_detail where flag like '%Cash%' and tanggallaporan=@PeriodeLaporan ${akadFilterAlert}
       union all
-      select 'COLLATERAL RECOVERY' as Flag, sum(pv_cash_recovery) as Jml from LGD_Calculation_Detail where Flag like '%Collateral%' and tanggalLaporan=@PeriodeLaporan ${akadFilterAlert}
+      select 'COLLATERAL RECOVERY' as flag, sum(pv_cash_recovery) as jml from lgd_calculation_detail where flag like '%Collateral%' and tanggallaporan=@PeriodeLaporan ${akadFilterAlert}
     `;
 
     const qData2 = await req.query(query2);
-    const rawData2 = qData2.recordset;
+    const rawData2 = qData2.rows;
 
     let total2 = 0;
     rawData2.forEach((row: any) => {
@@ -337,33 +337,33 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
     const akadFilterSimulasi = (akad && akad !== "ALL") ? `and Jenis_Akad=@Akad` : "";
     const akadFilterCash = (akad && akad !== "ALL") ? `and jenisAkad=@Akad` : "";
 
-    let query = `
+    let query =  `
       select 
-       sum(isnull(startDefaultBalance,0)) as Total_EAD_Default 
-      ,sum(isnull(pv_cash_recovery,0)) as Recovery
-      ,sum(isnull(startDefaultBalance,0)-isnull(pv_cash_recovery,0)) as Selisih
-      ,'CASH RECOVERY' as Flag
-      from LGD_Calculation_Detail where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
+       sum(coalesce(startdefaultbalance,0)) as total_ead_default 
+      ,sum(coalesce(pv_cash_recovery,0)) as recovery
+      ,sum(coalesce(startdefaultbalance,0)-coalesce(pv_cash_recovery,0)) as selisih
+      ,'CASH RECOVERY' as flag
+      from lgd_calculation_detail where tanggallaporan=@PeriodeLaporan ${akadFilterCash}
 
       union all
 
       select 
-       sum(isnull(evaluationDateBalance,0)) as Total_EAD_Default 
-      ,sum(isnull(PV_Collateral_Recovery,0)) as Recovery
-      ,sum(isnull(evaluationDateBalance,0)-isnull(PV_Collateral_Recovery,0)) as Selisih
-      ,'COLLATERAL RECOVERY' as Flag
-      from LGD_Calculation_Detail where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
+       sum(coalesce(evaluationdatebalance,0)) as total_ead_default 
+      ,sum(coalesce(pv_collateral_recovery,0)) as recovery
+      ,sum(coalesce(evaluationdatebalance,0)-coalesce(pv_collateral_recovery,0)) as selisih
+      ,'COLLATERAL RECOVERY' as flag
+      from lgd_calculation_detail where tanggallaporan=@PeriodeLaporan ${akadFilterCash}
 
       union all
 
       select 
-       sum(isnull(evaluationDateBalance,0)-isnull(PV_Collateral_Recovery,0)) as Total_EAD_Default 
-      ,sum(isnull(Nominal_Asuransi,0)) as Recovery
-      ,sum(isnull(evaluationDateBalance,0)-isnull(PV_Collateral_Recovery,0)-isnull(Nominal_Asuransi,0)) as Selisih
-      ,'SERVICE PROVIDER' as Flag
-      from LGD_Calculation_Detail a
-      left join (select Nomor_Rekening,sum(Nominal_Asuransi) Nominal_Asuransi from LGD_Collateral_Recovery group by Nomor_Rekening) b on a.nomorRekening=b.Nomor_Rekening
-      where tanggalLaporan=@PeriodeLaporan ${akadFilterCash}
+       sum(coalesce(evaluationdatebalance,0)-coalesce(pv_collateral_recovery,0)) as total_ead_default 
+      ,sum(coalesce(nominal_asuransi,0)) as recovery
+      ,sum(coalesce(evaluationdatebalance,0)-coalesce(pv_collateral_recovery,0)-coalesce(nominal_asuransi,0)) as selisih
+      ,'SERVICE PROVIDER' as flag
+      from lgd_calculation_detail a
+      left join (select nomor_rekening,sum(nominal_asuransi) nominal_asuransi from lgd_collateral_recovery group by nomor_rekening) b on a.nomorrekening=b.nomor_rekening
+      where tanggallaporan=@PeriodeLaporan ${akadFilterCash}
     `;
 
     const req = pool.request();
@@ -390,8 +390,8 @@ export async function getLgdProjectionChartBData(akad: string, periode: string):
       selisihDcHaircut: 0
     };
 
-    if (qData.recordset && qData.recordset.length > 0) {
-      qData.recordset.forEach((row: any) => {
+    if (qData.rows && qData.rows.length > 0) {
+      qData.rows.forEach((row: any) => {
         const ead = parseFloat(row.Total_EAD_Default) || 0;
         const rec = parseFloat(row.Recovery) || 0;
         const sel = parseFloat(row.Selisih) || 0;
@@ -438,11 +438,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

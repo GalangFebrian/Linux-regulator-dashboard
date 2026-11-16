@@ -1,16 +1,15 @@
 import { getPool } from "@/lib/db";
 import { ReportAdjustedNrvData } from "@/lib/laporan-adjusted-nrv/types/adjustedNrv";
-import sql from "mssql";
 
 export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
-    const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const q = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
-    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
-      return q.recordset[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].DateNow) {
+      return q.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -42,9 +41,9 @@ export async function getLaporanAdjustedNrvFromDB(
     const pool = await getPool();
     // Fetch Bank Name
     try {
-      const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-        bankName = qBank.recordset[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+        bankName = qBank.rows[0].KETERANGAN;
       }
     } catch (err) {
       console.error("Failed to fetch bank name", err);
@@ -53,16 +52,16 @@ export async function getLaporanAdjustedNrvFromDB(
     // Execute user query
     const userQuery = `
       select 
-      count(*) as Total_AgunanBermasalah
-      ,SUM(ISNULL(Nilai_Agunan,0)) as Base_NRV
-      ,Convert(numeric(18,2),SUM(ISNULL(EffectiveCollateralValue,0))) as Total_ErosiFisik
-      ,Convert(numeric(18,2),(SUM(ISNULL(EffectiveCollateralValue,0))/SUM(ISNULL(Nilai_Agunan,0))) * 100) as agregat
-      ,Convert(numeric(18,2),SUM(ISNULL(Nilai_Agunan,0)) - SUM(ISNULL(EffectiveCollateralValue,0))) as FINAL_ADJUSTED_NRV  
-      ,Tanggal_Laporan
-      from LGD_Collateral_Recovery A
-      left join ms_ecl_akad_parameter B on a.Jenis_Akad = b.akad_code
-      where a.Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-      group by Tanggal_Laporan
+      count(*) as total_agunanbermasalah
+      ,sum(coalesce(nilai_agunan,0)) as base_nrv
+      ,cast(sum(coalesce(effectivecollateralvalue,0 as numeric(18,2)))) as total_erosifisik
+      ,cast((sum(coalesce(effectivecollateralvalue,0 as numeric(18,2)))/sum(coalesce(nilai_agunan,0))) * 100) as agregat
+      ,cast(sum(coalesce(nilai_agunan,0 as numeric(18,2))) - sum(coalesce(effectivecollateralvalue,0))) as final_adjusted_nrv  
+      ,tanggal_laporan
+      from lgd_collateral_recovery a
+      left join ms_ecl_akad_parameter b on a.jenis_akad = b.akad_code
+      where a.tanggal_laporan between @periodeStart and @periodeEnd
+      group by tanggal_laporan
     `;
     if (periodeEnd) {
       const dt = new Date(periodeEnd);
@@ -74,11 +73,11 @@ export async function getLaporanAdjustedNrvFromDB(
 
     try {
       const qData = await pool.request()
-        .input("periodeStart", sql.Date, periodeStart)
-        .input("periodeEnd", sql.Date, periodeEnd)
+        .input("periodeStart", '' /* sql.Date */, periodeStart)
+        .input("periodeEnd", '' /* sql.Date */, periodeEnd)
         .query(userQuery);
-      if (qData.recordset && qData.recordset.length > 0) {
-        const row = qData.recordset[0];
+      if (qData.rows && qData.rows.length > 0) {
+        const row = qData.rows[0];
         const values = Object.values(row);
         if (values.length >= 5) {
           agregasiData = {
@@ -127,11 +126,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

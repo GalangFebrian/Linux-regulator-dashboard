@@ -11,33 +11,33 @@ export async function getLaporanLgdFloorValidationFromDB(
   const pool = await getPool();
 
   // 0. Fetch Bank Name
-  const qBank = await pool.request().query(`select top 1 KETERANGAN from Ref_NamaBank`);
-  const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
-    ? qBank.recordset[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
+    ? qBank.rows[0].KETERANGAN
     : "PT Bank Syariah XYZ";
 
   // 1. Fetch Lists for dropdowns
-  const qAkad = await pool.request().query(`select KETERANGAN from Ref_JenisAkad`);
-  const akadList = qAkad.recordset.map((r: any) => r.KETERANGAN);
+  const qAkad = await pool.query(`select keterangan from ref_jenisakad`);
+  const akadList = qAkad.rows.map((r: any) => r.KETERANGAN);
 
   // 2. Format Period string for meta
   let snapshotDate = `${periodeStart} s/d ${periodeEnd}`;
 
   let query = `
-    SELECT 
-[CIF]
-      ,[No_Fasilitas]
-      ,[Akad]
-      ,[Stage]
-      ,[EAD_Netto]
-      ,[NRV]
-      ,[LGD_Raw]
-      ,[Floor_Limit]
-      ,[Persen_LGD_Final]
-      ,[Status_Validasi]
-      ,[Tanggal_Laporan]
-  FROM [ReportAudit_Implementasi_LGD_Floor]
-  WHERE Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+    select 
+cif
+      ,no_fasilitas
+      ,akad
+      ,stage
+      ,ead_netto
+      ,nrv
+      ,lgd_raw
+      ,floor_limit
+      ,persen_lgd_final
+      ,status_validasi
+      ,tanggal_laporan
+  from reportaudit_implementasi_lgd_floor
+  where tanggal_laporan between @periodeStart and @periodeEnd
   `;
 
   if (akad !== "ALL") {
@@ -61,7 +61,7 @@ export async function getLaporanLgdFloorValidationFromDB(
     .input('statusValidasi', statusValidasi)
     .query(query);
 
-  const data: LgdFloorValidationItem[] = q.recordset.map((row: any) => ({
+  const data: LgdFloorValidationItem[] = q.rows.map((row: any) => ({
     noCif: row.CIF || "",
     noFasilitas: row.No_Fasilitas || "",
     akad: row.Akad || "",
@@ -98,11 +98,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

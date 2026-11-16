@@ -1,17 +1,15 @@
 import { getPool } from "@/lib/db";
 import { ReportFinalCkpnData } from "@/lib/laporan-final-ckpn/types/finalCkpn";
-import sql from "mssql";
-
 
 export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
-    const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const q = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
-    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
-      return q.recordset[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].DateNow) {
+      return q.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -64,9 +62,9 @@ export async function getLaporanFinalCkpnFromDB(
 
     // Fetch Bank Name
     try {
-      const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-        bankName = qBank.recordset[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+        bankName = qBank.rows[0].KETERANGAN;
       }
     } catch (err) {
       console.error("Failed to fetch bank name", err);
@@ -74,26 +72,26 @@ export async function getLaporanFinalCkpnFromDB(
 
     // Execute User's Custom Query exactly as provided, with WHERE clauses added
     const userQuery = `
-      SELECT TotalFasilitasDiproses
-      ,TotalUltimateEAD
-      ,TotalCKPN
-      ,Total_EAD_Stage1
-      ,Beban_CKPN_Stage1
-      ,Beban_CKPN_Stage1_Pct
-      ,Total_EAD_Stage2
-      ,Beban_CKPN_Stage2
-      ,Beban_CKPN_Stage2_Pct
-  FROM Report_Backtesting_CKPN_Laporan_Final_CKPN_Summary 
-  where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+      select totalfasilitasdiproses
+      ,totalultimateead
+      ,totalckpn
+      ,total_ead_stage1
+      ,beban_ckpn_stage1
+      ,beban_ckpn_stage1_pct
+      ,total_ead_stage2
+      ,beban_ckpn_stage2
+      ,beban_ckpn_stage2_pct
+  from report_backtesting_ckpn_laporan_final_ckpn_summary 
+  where tanggal_laporan between @periodeStart and @periodeEnd
     `;
 
     try {
       const qData = await pool.request()
-        .input("periodeStart", sql.Date, periodeStart)
-        .input("periodeEnd", sql.Date, periodeEnd)
+        .input("periodeStart", '' /* sql.Date */, periodeStart)
+        .input("periodeEnd", '' /* sql.Date */, periodeEnd)
         .query(userQuery);
-      if (qData.recordset && qData.recordset.length > 0) {
-        const row = qData.recordset[0];
+      if (qData.rows && qData.rows.length > 0) {
+        const row = qData.rows[0];
 
         konsolidasiData = {
           totalFasilitasDiproses: Number(row.TotalFasilitasDiproses) || 0,
@@ -148,30 +146,29 @@ export async function searchRekeningFinalCkpn(noRekening: string, periodeStartPa
 
     const pool = await getPool();
     const query = `
-      SELECT TOP 1
-      No_Rekening
-      ,Kol
-      ,Stage
-      ,Ultimate_EAD
-      ,PD_Rate
-      ,LGD_Rate
-      ,Hasil_Kalkulasi
-      ,Tanggal_Laporan
-      ,Variance_Status
-      ,Variance_Nominal
-  FROM Report_Backtesting_CKPN_Laporan_Final_CKPN_Detail
-  where No_Rekening=@NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-  ORDER BY Tanggal_Laporan DESC
+      select no_rekening
+      ,kol
+      ,stage
+      ,ultimate_ead
+      ,pd_rate
+      ,lgd_rate
+      ,hasil_kalkulasi
+      ,tanggal_laporan
+      ,variance_status
+      ,variance_nominal
+   from report_backtesting_ckpn_laporan_final_ckpn_detail limit 1
+  where no_rekening=@NoRekening and tanggal_laporan between @periodeStart and @periodeEnd
+  order by tanggal_laporan desc
     `;
 
     const qData = await pool.request()
-      .input('NoRekening', sql.VarChar, noRekening)
-      .input("periodeStart", sql.Date, periodeStart)
-      .input("periodeEnd", sql.Date, periodeEnd)
+      .input('NoRekening', '' /* sql.VarChar */, noRekening)
+      .input("periodeStart", '' /* sql.Date */, periodeStart)
+      .input("periodeEnd", '' /* sql.Date */, periodeEnd)
       .query(query);
 
-    if (qData.recordset.length > 0) {
-      return qData.recordset[0];
+    if (qData.rows.length > 0) {
+      return qData.rows[0];
     }
     return null;
   } catch (error) {
@@ -185,11 +182,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

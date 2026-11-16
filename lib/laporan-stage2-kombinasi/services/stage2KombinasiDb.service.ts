@@ -18,9 +18,9 @@ export async function getLaporanStage2KombinasiFromDB(
   let bankName = "PT BANK SYARIAH XYZ";
   try {
     const pool = await getPool();
-    const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      bankName = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      bankName = qBank.rows[0].KETERANGAN;
     }
   } catch (error) {
     console.error("Failed to fetch bank name, using default", error);
@@ -29,9 +29,9 @@ export async function getLaporanStage2KombinasiFromDB(
   let defaultDate = new Date().toISOString().split('T')[0];
   try {
     const pool = await getPool();
-    const qDate = await pool.request().query(`select EOMONTH(DATEADD(m,-1,DateNow)) as DateNow from Ref_CurrentDate`);
-    if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-      const d = qDate.recordset[0].DateNow;
+    const qDate = await pool.query(`select (date_trunc('month', datenow))::date - 1 as datenow from ref_currentdate`);
+    if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+      const d = qDate.rows[0].DateNow;
       if (d instanceof Date) {
         const pad = (n: number) => n.toString().padStart(2, '0');
         defaultDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -60,21 +60,21 @@ export async function getLaporanStage2KombinasiFromDB(
     const pool = await getPool();
     const query = `
       select
-      Total_Fasilitas,
-      Fasilitas_Stage2,
-      Total_Bucket2,
-      RataRata_PD,
-      MacetPD_Kurang100    
-      from Report_Backtesting_CKPN_Laporan_Stage2_Underperforming_Summary
-      where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd 
+      total_fasilitas,
+      fasilitas_stage2,
+      total_bucket2,
+      ratarata_pd,
+      macetpd_kurang100    
+      from report_backtesting_ckpn_laporan_stage2_underperforming_summary
+      where tanggal_laporan between @periodeStart and @periodeEnd 
     `;
     const result = await pool.request()
       .input('periodeStart', rawPeriodeStart)
       .input('periodeEnd', rawPeriodeEnd)
       .query(query);
 
-    if (result.recordset.length > 0) {
-      const row = result.recordset[0];
+    if (result.rows.length > 0) {
+      const row = result.rows[0];
       Total_Fasilitas = row.Total_Fasilitas || 0;
       Total_Bucket2 = row.Total_Bucket2 || 0;
       RataRata_PD = row.RataRata_PD || 0;
@@ -100,12 +100,12 @@ export async function getLaporanStage2KombinasiFromDB(
       const pool = await getPool();
       const sampleQuery = `
         select
-        No_Rekening,
-        DPD,
-        Raw_DPD,
-        Assigned_PD_Rate
-        from Report_Backtesting_CKPN_Laporan_Stage2_Underperforming_Detail
-        where No_Rekening = @NoRekening and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
+        no_rekening,
+        dpd,
+        raw_dpd,
+        assigned_pd_rate
+        from report_backtesting_ckpn_laporan_stage2_underperforming_detail
+        where no_rekening = @NoRekening and tanggal_laporan between @periodeStart and @periodeEnd
       `;
       const sResult = await pool.request()
         .input('NoRekening', noRekeningParam)
@@ -113,8 +113,8 @@ export async function getLaporanStage2KombinasiFromDB(
         .input('periodeEnd', rawPeriodeEnd)
         .query(sampleQuery);
 
-      if (sResult.recordset.length > 0) {
-        const row = sResult.recordset[0];
+      if (sResult.rows.length > 0) {
+        const row = sResult.rows[0];
         const rawDpd = parseInt(row.Raw_DPD || 0, 10);
         const assignedPd = parseFloat(row.Assigned_PD_Rate || 0);
 
@@ -185,11 +185,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

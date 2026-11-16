@@ -38,18 +38,18 @@ export async function getLaporanObservasi12BulanFromDB(selectedDate?: string, se
   let dbData: any = {};
   try {
     const pool = await getPool();
-    const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      bankName = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      bankName = qBank.rows[0].KETERANGAN;
     }
 
     if (!snapshotDate) {
-      const qDate = await pool.request().query(`
-        SELECT CONVERT(varchar(10), DATEADD(month, -12, MAX(report_dt)), 120) AS DateNow
-        FROM Source_HistoryData
+      const qDate = await pool.query(`
+        select to_char(dateadd(month, -12, max(report_dt)), 'YYYY-MM-DD') as datenow
+        from source_historydata
       `);
-      if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-        snapshotDate = qDate.recordset[0].DateNow;
+      if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+        snapshotDate = qDate.rows[0].DateNow;
       } else {
         snapshotDate = "2024-12-31"; // Fallback
       }
@@ -58,16 +58,16 @@ export async function getLaporanObservasi12BulanFromDB(selectedDate?: string, se
     const batasAkhirDate = getBatasAkhirDateStr(snapshotDate);
 
     const dataQuery = `select 
-Awal_Observasi
-,Cohort
-,Early_Payoff
-,Pembatalan
-,Valid
-,Total_Valid
-,Gagal_Bayar
-,Hit_DPD
-,Turun_Kolek
-from Report_Backtesting_PD_Jendela_Observasi_12Bulan where Posisi_Awal=@PeriodeData`;
+awal_observasi
+,cohort
+,early_payoff
+,pembatalan
+,valid
+,total_valid
+,gagal_bayar
+,hit_dpd
+,turun_kolek
+from report_backtesting_pd_jendela_observasi_12bulan where posisi_awal=@PeriodeData`;
 
     console.log("EXECUTING QUERY WITH:", { PeriodeData: snapshotDate });
 
@@ -75,8 +75,8 @@ from Report_Backtesting_PD_Jendela_Observasi_12Bulan where Posisi_Awal=@PeriodeD
       .input('PeriodeData', snapshotDate)
       .query(dataQuery);
 
-    if (qData.recordset.length > 0) {
-      dbData = qData.recordset[0];
+    if (qData.rows.length > 0) {
+      dbData = qData.rows[0];
     }
 
   } catch (error) {
@@ -152,11 +152,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

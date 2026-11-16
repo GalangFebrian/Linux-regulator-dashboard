@@ -1,6 +1,5 @@
 import { getPool } from "@/lib/db";
 import { ReportKepatuhanSyariahData } from "@/lib/laporan-kepatuhan-syariah/types/kepatuhanSyariah";
-import sql from "mssql";
 
 export async function getLaporanKepatuhanSyariahFromDB(
   periodeStart?: string,
@@ -8,24 +7,24 @@ export async function getLaporanKepatuhanSyariahFromDB(
 ): Promise<ReportKepatuhanSyariahData> {
   const pool = await getPool();
 
-  const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-  const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
-    ? qBank.recordset[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
+    ? qBank.rows[0].KETERANGAN
     : "PT BANK SYARIAH XYZ";
 
   let start = periodeStart;
   let end = periodeEnd;
 
   if (!start || !end) {
-    const qDefault = await pool.request().query(`
-      SELECT MAX(b.Tanggal_Laporan) as maxDate 
-      FROM tr_lgd_asset_inspection_trigger a
-      LEFT JOIN Source_LGD_Collateral_Recovery b on a.no_rekening = b.Nomor_rekening and a.no_agunan = b.Kode_RegisterAgunan
-      WHERE isnull(a.status_halal,'') != ''
+    const qDefault = await pool.query(`
+      select max(b.tanggal_laporan) as maxdate 
+      from tr_lgd_asset_inspection_trigger a
+      left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
+      where coalesce(a.status_halal,'') != ''
     `);
 
-    if (qDefault.recordset.length > 0 && qDefault.recordset[0].maxDate) {
-      const dbMaxDate = new Date(qDefault.recordset[0].maxDate);
+    if (qDefault.rows.length > 0 && qDefault.rows[0].maxDate) {
+      const dbMaxDate = new Date(qDefault.rows[0].maxDate);
       start = dbMaxDate.toISOString().split("T")[0];
       end = start;
     } else {
@@ -36,25 +35,25 @@ export async function getLaporanKepatuhanSyariahFromDB(
 
   const userQuery = `
     select 
-    a.status_halal as Status_Kepatuhan
+    a.status_halal as status_kepatuhan
     ,a.kategori_pelanggaran as kategori_pelanggaran
-    ,Count(b.Kode_RegisterAgunan) as Jumlah_Aset
-    ,SUM(Nilai_Agunan) as Input_NRV
-    ,SUM(isnull(Nominal_Haircut,0)+isnull(Nominal_Biaya,0)+isnull(Nominal_Vintage,0)) as Penalty_Syariah
-    ,SUM(isnull(case when EffectiveCollateralValue < 0 then 0 else EffectiveCollateralValue end,0)) as Cleansed_NRV
-    ,b.Tanggal_Laporan
-    from tr_lgd_asset_inspection_trigger A
-    left join Source_LGD_Collateral_Recovery B on a.no_rekening = b.Nomor_rekening and a.no_agunan = b.Kode_RegisterAgunan
-    where isnull(a.status_halal,'') != '' and b.Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-    group by a.status_halal,a.kategori_pelanggaran,b.Tanggal_Laporan
+    ,count(b.kode_registeragunan) as jumlah_aset
+    ,sum(nilai_agunan) as input_nrv
+    ,sum(coalesce(nominal_haircut,0)+coalesce(nominal_biaya,0)+coalesce(nominal_vintage,0)) as penalty_syariah
+    ,sum(coalesce(case when effectivecollateralvalue < 0 then 0 else effectivecollateralvalue end,0)) as cleansed_nrv
+    ,b.tanggal_laporan
+    from tr_lgd_asset_inspection_trigger a
+    left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
+    where coalesce(a.status_halal,'') != '' and b.tanggal_laporan between @periodeStart and @periodeEnd
+    group by a.status_halal,a.kategori_pelanggaran,b.tanggal_laporan
   `;
 
   const qData = await pool.request()
-    .input("periodeStart", sql.VarChar, start)
-    .input("periodeEnd", sql.VarChar, end)
+    .input("periodeStart", '' /* sql.VarChar */, start)
+    .input("periodeEnd", '' /* sql.VarChar */, end)
     .query(userQuery);
 
-  const data = qData.recordset.map(row => ({
+  const data = qData.rows.map(row => ({
     statusKepatuhan: row.Status_Kepatuhan || "-",
     kategoriPelanggaran: row.kategori_pelanggaran || "-",
     jumlahAset: row.Jumlah_Aset || 0,
@@ -87,11 +86,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

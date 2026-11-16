@@ -9,13 +9,13 @@ import {
 export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
-    const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const q = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
 
-    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
-      return q.recordset[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].DateNow) {
+      return q.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -35,37 +35,37 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
   const pool = await getPool();
 
   // 0. Fetch Bank Name
-  const qBank = await pool.request().query(`select top 1 KETERANGAN from Ref_NamaBank`);
-  const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
-    ? qBank.recordset[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
+    ? qBank.rows[0].KETERANGAN
     : "PT Bank Syariah";
 
   // 0.5 Fetch Valuta List
-  const qVal = await pool.request().query(`select SANDI_REFERENSI as sandi, KETERANGAN as keterangan from Ref_JenisValuta`);
-  const valutaList = qVal.recordset.map((row: any) => ({
+  const qVal = await pool.query(`select sandi_referensi as sandi, keterangan as keterangan from ref_jenisvaluta`);
+  const valutaList = qVal.rows.map((row: any) => ({
     sandi: row.sandi,
     keterangan: row.keterangan
   }));
 
   // 0.6 Fetch Akad List
-  const qAkad = await pool.request().query(`select KETERANGAN from Ref_JenisAkad where KETERANGAN is not null`);
-  const akadList = qAkad.recordset.map((row: any) => row.KETERANGAN);
+  const qAkad = await pool.query(`select keterangan from ref_jenisakad where keterangan is not null`);
+  const akadList = qAkad.rows.map((row: any) => row.KETERANGAN);
 
   // 0.7 Fetch Aksi List
-  const qAksi = await pool.request().query(`select distinct RuleName from GL_MAPPING_HEADER where RuleCode is not null`);
-  const aksiList = qAksi.recordset.map((row: any) => row.RuleName);
+  const qAksi = await pool.query(`select distinct rulename from gl_mapping_header where rulecode is not null`);
+  const aksiList = qAksi.rows.map((row: any) => row.RuleName);
 
   // 1. Fetch Ringkasan Jurnal (Query Bagian 1)
   let query1 = `
-      SELECT 
-      Jenis_Akad
-      ,Aksi_Akuntansi
-      ,Total_Delta
-      ,COA_Debet
-      ,COA_Kredit
-      ,PeriodeLaporan
-      FROM Report_Jurnal_Voucher_Agregat
-      where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
+      select 
+      jenis_akad
+      ,aksi_akuntansi
+      ,total_delta
+      ,coa_debet
+      ,coa_kredit
+      ,periodelaporan
+      from report_jurnal_voucher_agregat
+      where periodelaporan between @periodeStart and @periodeEnd
   `;
 
   if (akad !== "ALL") {
@@ -86,7 +86,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
   let totalDeltaTopup = 0;
   let totalDeltaRilis = 0;
 
-  const ringkasanJurnal: JurnalVoucherAgregatItem[] = q1.recordset.map((row, idx) => {
+  const ringkasanJurnal: JurnalVoucherAgregatItem[] = q1.rows.map((row, idx) => {
     const aksi = row.Aksi_Akuntansi || "-";
     const delta = Number(row.Total_Delta) || 0;
 
@@ -110,22 +110,22 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
   // 2. Fetch Aksi Akuntansi (Dinamis) Audit Trail (Query Bagian 2)
   // LIMIT 500 ditambahkan untuk menghindari 'Maximum call stack size exceeded' saat merender ribuan baris di UI, namun diabaikan saat export
   const topClause = isExport ? "" : "TOP 2000";
-  let query2 = `
-      SELECT  ${topClause}
-      No_Fasilitas
-      ,CIF
-      ,Jenis_Akad
-      ,Stage
-      ,EAD_Netto
-      ,Target_ECL
-      ,Saldo_CKPN
-      ,Delta
-      ,Aksi_Akuntansi as Aksi_Akunt
-      ,COA_Debet
-      ,COA_Kredit
-      ,PeriodeLaporan
-      FROM Report_Detail_AuditTrail_COA
-      where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
+  let query2 =  `
+      select  ${topClause}
+      no_fasilitas
+      ,cif
+      ,jenis_akad
+      ,stage
+      ,ead_netto
+      ,target_ecl
+      ,saldo_ckpn
+      ,delta
+      ,aksi_akuntansi as aksi_akunt
+      ,coa_debet
+      ,coa_kredit
+      ,periodelaporan
+      from report_detail_audittrail_coa
+      where periodelaporan between @periodeStart and @periodeEnd
   `;
 
   // Valuta tidak ada di view Report_Detail_AuditTrail_COA
@@ -153,7 +153,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
   let topupCount = 0;
   let rilisCount = 0;
 
-  const detailAuditTrail: DetailAuditTrailItem[] = q2.recordset.map((row) => {
+  const detailAuditTrail: DetailAuditTrailItem[] = q2.rows.map((row) => {
     const aksi = row.Aksi_Akunt || "-";
     if (aksi.toUpperCase().includes("TOP")) topupCount++;
     else rilisCount++;
@@ -177,15 +177,15 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 
   // 3. Aggregate Subtotals per Akad from DB to include all data without TOP clause
   let query3 = `
-      SELECT
-	    Jenis_Akad
-	    ,SUM(EAD_Netto) as sumEadNetto
-	    ,SUM(Target_ECL) as sumTargetEcl
-	    ,SUM(Saldo_CKPN) as sumSaldoCkpn
-	    ,SUM(Delta) as sumDelta
-		  ,Aksi_Akuntansi
-      FROM Report_Detail_AuditTrail_COA
-      where PeriodeLaporan BETWEEN @periodeStart AND @periodeEnd
+      select
+	    jenis_akad
+	    ,sum(ead_netto) as sumeadnetto
+	    ,sum(target_ecl) as sumtargetecl
+	    ,sum(saldo_ckpn) as sumsaldockpn
+	    ,sum(delta) as sumdelta
+		  ,aksi_akuntansi
+      from report_detail_audittrail_coa
+      where periodelaporan between @periodeStart and @periodeEnd
   `;
 
   // Valuta tidak ada di view Report_Detail_AuditTrail_COA
@@ -210,7 +210,7 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
     .input('search', `%${search}%`)
     .query(query3);
 
-  const subtotalsByAkad: SubtotalAkadItem[] = q3.recordset.map((row) => ({
+  const subtotalsByAkad: SubtotalAkadItem[] = q3.rows.map((row) => ({
     jenisAkad: row.Jenis_Akad || "N/A",
     aksiAkuntansi: row.Aksi_Akuntansi || "-",
     sumEadNetto: Number(row.sumEadNetto) || 0,
@@ -273,11 +273,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

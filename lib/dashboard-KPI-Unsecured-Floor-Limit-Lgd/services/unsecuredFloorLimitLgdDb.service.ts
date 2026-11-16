@@ -15,9 +15,9 @@ export async function getDashboardUnsecuredFloorLimitLgdFromDB(
 
     // Fetch Theme
     try {
-      const qTheme = await pool.request().query(`SELECT * FROM Ref_Dashboard_Theme where is_active='1'`);
-      if (qTheme.recordset.length > 0) {
-        theme = qTheme.recordset[0];
+      const qTheme = await pool.query(`select * from ref_dashboard_theme where is_active = true`);
+      if (qTheme.rows.length > 0) {
+        theme = qTheme.rows[0];
       }
     } catch (e) {
       console.warn("Failed to fetch theme", e);
@@ -25,9 +25,9 @@ export async function getDashboardUnsecuredFloorLimitLgdFromDB(
 
     // Fetch Bank Name
     try {
-      const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-        bankName = qBank.recordset[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+        bankName = qBank.rows[0].KETERANGAN;
       }
     } catch (e) {
       console.warn("Failed to fetch bank name", e);
@@ -35,9 +35,9 @@ export async function getDashboardUnsecuredFloorLimitLgdFromDB(
 
     if (!tanggalPosisiData) {
       try {
-        const qDate = await pool.request().query(`select FORMAT(EOMONTH(DATEADD(m,-1,DateNow)), 'yyyy-MM-dd') as DateNow from Ref_CurrentDate`);
-        if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-          tanggalPosisiData = qDate.recordset[0].DateNow;
+        const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
+        if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+          tanggalPosisiData = qDate.rows[0].DateNow;
         }
       } catch (e) {
         tanggalPosisiData = "2026-08-31";
@@ -52,21 +52,21 @@ export async function getDashboardUnsecuredFloorLimitLgdFromDB(
     let queryStr = `
       select
       c.name as segmen,
-      start_default_balance as Total_EAD_Macet,
-      CASE WHEN lgd_collateral_recovery = '0' THEN start_default_balance ELSE '0' END AS Unsecured_EAD,
-      LGDOri as Raw_LGD,
-      b.base_lgd_unsecured as Unsecured_Floor,
-      LGD as Final_Unsecured_LGD,
-      CASE WHEN LGDOri <= b.base_lgd_unsecured THEN 'FLOOR APPLIED' ELSE 'ACTUAL LOSS' END AS Status
-      from LGD_Calculation a
-      left join (select segmen,AVG(base_lgd_unsecured) as base_lgd_unsecured from LGD_Calculation_Detail group by segmen)b on a.segmen = b.segmen
-      left join (select id,LTRIM(SUBSTRING([name], CHARINDEX('-', [name]) + 1, LEN([name]))) as Name from segment where KodeForm='LGD') c on a.segmen = c.id
-      where a.Tanggal_Laporan = @tanggalPosisiData
+      start_default_balance as total_ead_macet,
+      case when lgd_collateral_recovery = '0' then start_default_balance else '0' end as unsecured_ead,
+      lgdori as raw_lgd,
+      b.base_lgd_unsecured as unsecured_floor,
+      lgd as final_unsecured_lgd,
+      case when lgdori <= b.base_lgd_unsecured then 'FLOOR APPLIED' else 'ACTUAL LOSS' end as status
+      from lgd_calculation a
+      left join (select segmen,avg(base_lgd_unsecured) as base_lgd_unsecured from lgd_calculation_detail group by segmen)b on a.segmen = b.segmen
+      left join (select id,ltrim(substring(name, strpos(name, '-') + 1, length(name))) as name from segment where kodeform='LGD') c on a.segmen = c.id
+      where a.tanggal_laporan = @tanggalPosisiData
     `;
 
     const qData = await request.query(queryStr);
-    if (qData.recordset && qData.recordset.length > 0) {
-      data = qData.recordset.map((row: any) => ({
+    if (qData.rows && qData.rows.length > 0) {
+      data = qData.rows.map((row: any) => ({
         segmen: row.segmen || "",
         totalEadMacet: Number(row.Total_EAD_Macet || 0),
         unsecuredEad: Number(row.Unsecured_EAD || 0),

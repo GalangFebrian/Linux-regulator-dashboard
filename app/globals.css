@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@source "../lib";
 
 :root {
   --background: #ffffff;

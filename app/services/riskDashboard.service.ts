@@ -1,303 +1,302 @@
 import { getPool } from "@/lib/db";
-import sql from "mssql";
 
 export async function getDataKPICard() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-    WITH all_data AS (
-    -- DATA CURRENT
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        ISNULL(ECL_Final,0) AS ECL,
-        ISNULL(Outstanding,0) AS Outstanding,
+    const result = await pool.query(`
+    with all_data as (
+    -- data current
+    select
+        eomonth(tanggal_laporan) as periode,
+        coalesce(ecl_final,0) as ecl,
+        coalesce(outstanding,0) as outstanding,
         bucket,
-        Stage
-    FROM CKPN_Final
+        stage
+    from ckpn_final
 
-    UNION ALL
+    union all
 
-    -- DATA HISTORY
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        ISNULL(ECL_Final,0),
-        ISNULL(Outstanding,0),
+    -- data history
+    select
+        eomonth(tanggal_laporan) as periode,
+        coalesce(ecl_final,0),
+        coalesce(outstanding,0),
         bucket,
-        Stage
-    FROM iPSAK71_DMM..CKPN_Final
+        stage
+    from ipsak71_dmm..ckpn_final
 ),
 
-agg AS (
-    SELECT
-        Periode,
+agg as (
+    select
+        periode,
 
-        -- TOTAL ECL
-        SUM(ECL) AS Total_ECL,
+        -- total ecl
+        sum(ecl) as total_ecl,
 
-        -- NPF RATIO
-        SUM(CASE WHEN bucket IN (3,4,5) OR Stage='2'
-                 THEN Outstanding END)
-        / NULLIF(SUM(Outstanding),0) AS NPF_Ratio,
+        -- npf ratio
+        sum(case when bucket in (3,4,5) or stage='2'
+                 then outstanding end)
+        / nullif(sum(outstanding),0) as npf_ratio,
 
-        -- COVERAGE
-        SUM(ECL)
-        / NULLIF(
-            SUM(CASE WHEN bucket IN (3,4,5) OR Stage='2'
-                     THEN Outstanding END),
+        -- coverage
+        sum(ecl)
+        / nullif(
+            sum(case when bucket in (3,4,5) or stage='2'
+                     then outstanding end),
             0
-        ) AS Coverage
+        ) as coverage
 
-    FROM all_data
-    GROUP BY Periode
+    from all_data
+    group by periode
 ),
 
-ranked AS (
-    SELECT *,
-           ROW_NUMBER() OVER (ORDER BY Periode DESC) AS rn
-    FROM agg
+ranked as (
+    select *,
+           row_number() over (order by periode desc) as rn
+    from agg
 )
 
-SELECT
-    -- ECL
-    MAX(CASE WHEN rn = 1 THEN Total_ECL END) AS Current_ECL,
-    MAX(CASE WHEN rn = 2 THEN Total_ECL END) AS Prev_ECL,
+select
+    -- ecl
+    max(case when rn = 1 then total_ecl end) as current_ecl,
+    max(case when rn = 2 then total_ecl end) as prev_ecl,
 
-    -- NPF
-    MAX(CASE WHEN rn = 1 THEN NPF_Ratio END) AS Current_NPF,
-    MAX(CASE WHEN rn = 2 THEN NPF_Ratio END) AS Prev_NPF,
+    -- npf
+    max(case when rn = 1 then npf_ratio end) as current_npf,
+    max(case when rn = 2 then npf_ratio end) as prev_npf,
 
-    -- COVERAGE
-    MAX(CASE WHEN rn = 1 THEN Coverage END) AS Current_Cov,
-    MAX(CASE WHEN rn = 2 THEN Coverage END) AS Prev_Cov
-FROM ranked;
+    -- coverage
+    max(case when rn = 1 then coverage end) as current_cov,
+    max(case when rn = 2 then coverage end) as prev_cov
+from ranked;
   `);
-    return result.recordset[0];
+    return result.rows[0];
 }
 
 export async function getDataECLNPFTrend() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-        WITH all_data AS (
-            SELECT
-                EOMONTH(Tanggal_Laporan) AS Periode,
-                ISNULL(ECL_Final,0) AS ECL,
-                ISNULL(Outstanding,0) AS Outstanding,
+    const result = await pool.query(`
+        with all_data as (
+            select
+                eomonth(tanggal_laporan) as periode,
+                coalesce(ecl_final,0) as ecl,
+                coalesce(outstanding,0) as outstanding,
                 bucket,
-                Stage
-            FROM CKPN_Final
+                stage
+            from ckpn_final
 
-            UNION ALL
+            union all
 
-            SELECT
-                EOMONTH(Tanggal_Laporan),
-                ISNULL(ECL_Final,0),
-                ISNULL(Outstanding,0),
+            select
+                eomonth(tanggal_laporan),
+                coalesce(ecl_final,0),
+                coalesce(outstanding,0),
                 bucket,
-                Stage
-            FROM iPSAK71_DMM..CKPN_Final
+                stage
+            from ipsak71_dmm..ckpn_final
         ),
 
-        agg AS (
-            SELECT
-                Periode,
-                SUM(ECL) AS Total_ECL,
-                SUM(CASE WHEN bucket IN (3,4,5) OR Stage='2'
-                        THEN Outstanding END)
-                 AS NPF_Amount
-            FROM all_data
-            GROUP BY Periode
+        agg as (
+            select
+                periode,
+                sum(ecl) as total_ecl,
+                sum(case when bucket in (3,4,5) or stage='2'
+                        then outstanding end)
+                 as npf_amount
+            from all_data
+            group by periode
         ),
 
-        ranked AS (
-            SELECT *,
-                ROW_NUMBER() OVER (ORDER BY Periode DESC) AS rn
-            FROM agg
+        ranked as (
+            select *,
+                row_number() over (order by periode desc) as rn
+            from agg
         )
 
-        SELECT
-            FORMAT(Periode,'yyyy-MM') AS month,
-            Total_ECL,
-            NPF_Amount
-        FROM ranked
-        WHERE rn <= 6
-        ORDER BY month;
+        select
+            format(periode,'yyyy-MM') as month,
+            total_ecl,
+            npf_amount
+        from ranked
+        where rn <= 6
+        order by month;
     `);
 
-    return result.recordset; // <-- ganti [0] jadi seluruh array
+    return result.rows; // <-- ganti [0] jadi seluruh array
 }
 
 export async function getDataStagingMigration() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-        WITH stages AS (
-    -- list semua Stage yang ingin dibandingkan
-    SELECT '1' AS Stage
-    UNION ALL
-    SELECT '2' AS Stage
+    const result = await pool.query(`
+        with stages as (
+    -- list semua stage yang ingin dibandingkan
+    select '1' as stage
+    union all
+    select '2' as stage
 ),
 
-current_data AS (
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        Stage,
-        SUM(ISNULL(ECL_Final,0)) AS Total_ECL,
-        SUM(ISNULL(Outstanding,0)) AS Total_Outstanding
-    FROM CKPN_Final
-    WHERE Stage IN ('1','2')
-    GROUP BY EOMONTH(Tanggal_Laporan), Stage
+current_data as (
+    select
+        eomonth(tanggal_laporan) as periode,
+        stage,
+        sum(coalesce(ecl_final,0)) as total_ecl,
+        sum(coalesce(outstanding,0)) as total_outstanding
+    from ckpn_final
+    where stage in ('1','2')
+    group by eomonth(tanggal_laporan), stage
 ),
 
-history_data AS (
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        Stage,
-        SUM(ISNULL(ECL_Final,0)) AS Total_ECL,
-        SUM(ISNULL(Outstanding,0)) AS Total_Outstanding
-    FROM iPSAK71_DMM..CKPN_Final
-    WHERE Stage IN ('1','2')
-    GROUP BY EOMONTH(Tanggal_Laporan), Stage
+history_data as (
+    select
+        eomonth(tanggal_laporan) as periode,
+        stage,
+        sum(coalesce(ecl_final,0)) as total_ecl,
+        sum(coalesce(outstanding,0)) as total_outstanding
+    from ipsak71_dmm..ckpn_final
+    where stage in ('1','2')
+    group by eomonth(tanggal_laporan), stage
 ),
 
-latest_current AS (
+latest_current as (
     -- ambil bulan terakhir current
-    SELECT *
-    FROM current_data
-    WHERE Periode = (SELECT MAX(Periode) FROM current_data)
+    select *
+    from current_data
+    where periode = (select max(periode) from current_data)
 ),
 
-latest_history AS (
-    -- ambil bulan terakhir history per Stage
-    SELECT h.*
-    FROM history_data h
-    INNER JOIN (
-        SELECT Stage, MAX(Periode) AS Periode
-        FROM history_data
-        GROUP BY Stage
-    ) mh ON h.Stage = mh.Stage AND h.Periode = mh.Periode
+latest_history as (
+    -- ambil bulan terakhir history per stage
+    select h.*
+    from history_data h
+    inner join (
+        select stage, max(periode) as periode
+        from history_data
+        group by stage
+    ) mh on h.stage = mh.stage and h.periode = mh.periode
 )
 
--- gabungkan stages agar selalu tampil Stage 1 & 2
-SELECT
-    s.Stage,
-    ISNULL(c.Total_ECL,0) AS ECL_Current,
-    ISNULL(h.Total_ECL,0) AS ECL_Previous,
-    ISNULL(c.Total_ECL,0) - ISNULL(h.Total_ECL,0) AS ECL_Diff,
-    CASE 
-        WHEN ISNULL(h.Total_ECL,0) = 0 THEN NULL
-        ELSE ROUND((ISNULL(c.Total_ECL,0) - h.Total_ECL) * 100.0 / h.Total_ECL, 2)
-    END AS ECL_Diff_Percent
-FROM stages s
-LEFT JOIN latest_current c ON s.Stage = c.Stage
-LEFT JOIN latest_history h ON s.Stage = h.Stage
-ORDER BY s.Stage;
+-- gabungkan stages agar selalu tampil stage 1 & 2
+select
+    s.stage,
+    coalesce(c.total_ecl,0) as ecl_current,
+    coalesce(h.total_ecl,0) as ecl_previous,
+    coalesce(c.total_ecl,0) - coalesce(h.total_ecl,0) as ecl_diff,
+    case 
+        when coalesce(h.total_ecl,0) = 0 then null
+        else round((coalesce(c.total_ecl,0) - h.total_ecl) * 100.0 / h.total_ecl, 2)
+    end as ecl_diff_percent
+from stages s
+left join latest_current c on s.stage = c.stage
+left join latest_history h on s.stage = h.stage
+order by s.stage;
 
     `);
 
-    return result.recordset; // <-- ganti [0] jadi seluruh array
+    return result.rows; // <-- ganti [0] jadi seluruh array
 }
 
 export async function getDataSectorialHeatMap() {
     const pool = await getPool();
-    const result = await pool.request().query(`select sum(isnull(ECL_Final,0)) ECL_Final,Segment from CKPN_Final a
-group by Segment`);
+    const result = await pool.query(`select sum(coalesce(ecl_final,0)) ecl_final,segment from ckpn_final a
+group by segment`);
 
-    return result.recordset; // <-- ganti [0] jadi seluruh array
+    return result.rows; // <-- ganti [0] jadi seluruh array
 }
 
 export async function getDataBucketDPD() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-        SELECT 
-            Bucket,
-            SUM(ISNULL(Outstanding,0)) AS Total_Outstanding,
-            SUM(ISNULL(ECL_Final,0)) AS Total_ECL
-        FROM CKPN_Final
-        GROUP BY Bucket
-        ORDER BY Bucket
+    const result = await pool.query(`
+        select 
+            bucket,
+            sum(coalesce(outstanding,0)) as total_outstanding,
+            sum(coalesce(ecl_final,0)) as total_ecl
+        from ckpn_final
+        group by bucket
+        order by bucket
     `);
 
-    console.log("Bucket DPD:", result.recordset);
-    return result.recordset; // kembalikan seluruh array
+    console.log("Bucket DPD:", result.rows);
+    return result.rows; // kembalikan seluruh array
 }
 
 export async function getDataTopBorrowers() {
     const pool = await getPool();
-    const result = await pool.request().query(`select top 10
-    isnull(b.CIF,c.CIF) as Debitur,
-    a.Segment,
-    sum(isnull(Outstanding,0)) as Outstanding,
-    max(a.DPD) as DPD,
-    sum(isnull(ECL_Final,0)) as ECL_Amount,
-    max(a.Bucket) as Bucket, 
-    max(a.Stage) as Stage
-    from CKPN_Final a
-    left join Kredit b on a.Nomor_Kontrak = b.Nomor_rekening
-    left join LC c on a.Nomor_Kontrak = c.Nomor_rekening
-    group by isnull(b.CIF,c.CIF),Segment
-    order by ECL_Amount desc, Outstanding desc`);
+    const result = await pool.query(`select top 10
+    coalesce(b.cif,c.cif) as debitur,
+    a.segment,
+    sum(coalesce(outstanding,0)) as outstanding,
+    max(a.dpd) as dpd,
+    sum(coalesce(ecl_final,0)) as ecl_amount,
+    max(a.bucket) as bucket, 
+    max(a.stage) as stage
+    from ckpn_final a
+    left join kredit b on a.nomor_kontrak = b.nomor_rekening
+    left join lc c on a.nomor_kontrak = c.nomor_rekening
+    group by coalesce(b.cif,c.cif),segment
+    order by ecl_amount desc, outstanding desc`);
 
-    console.log("Heat Map:", result.recordset);
-    return result.recordset; // <-- ganti [0] jadi seluruh array
+    console.log("Heat Map:", result.rows);
+    return result.rows; // <-- ganti [0] jadi seluruh array
 }
 
 export async function getDataSlik() {
     const pool = await getPool();
-    const result = await pool.request().query(`DECLARE @curr_date DATE = '2024-12-31';
-DECLARE @prev_date DATE = EOMONTH(DATEADD(MONTH, -1, @curr_date));
+    const result = await pool.query(`declare @curr_date date = '2024-12-31';
+declare @prev_date date = eomonth(dateadd(month, -1, @curr_date));
 
-WITH curr AS (
-    SELECT 
-        No_Rekening_LBUT AS kontrak,
-        ECL_Final
-    FROM CKPN_Final
-    WHERE Tanggal_Laporan = @curr_date
+with curr as (
+    select 
+        no_rekening_lbut as kontrak,
+        ecl_final
+    from ckpn_final
+    where tanggal_laporan = @curr_date
 ),
-prev AS (
-    SELECT 
-        No_Rekening_LBUT AS kontrak,
-        ECL_Final
-    FROM iPSAK71_DMM..CKPN_Final
-    WHERE Tanggal_Laporan = @prev_date
+prev as (
+    select 
+        no_rekening_lbut as kontrak,
+        ecl_final
+    from ipsak71_dmm..ckpn_final
+    where tanggal_laporan = @prev_date
 ),
 
-gabung AS (
-    SELECT
-        COALESCE(c.kontrak, p.kontrak) AS kontrak,
-        p.ECL_Final AS ecl_prev,
-        c.ECL_Final AS ecl_curr
-    FROM curr c
-    FULL JOIN prev p 
-        ON c.kontrak = p.kontrak
+gabung as (
+    select
+        coalesce(c.kontrak, p.kontrak) as kontrak,
+        p.ecl_final as ecl_prev,
+        c.ecl_final as ecl_curr
+    from curr c
+    full join prev p 
+        on c.kontrak = p.kontrak
 )
 
-SELECT
+select
     kategori,
-    COUNT(*) AS jumlah_kontrak,
-    SUM(ISNULL(ecl_curr,0)) AS total_ecl_current,
-    SUM(ISNULL(ecl_prev,0)) AS total_ecl_prev,
-    SUM(ISNULL(ecl_curr,0) - ISNULL(ecl_prev,0)) AS perubahan_ecl
-FROM (
-    SELECT *,
-        CASE
-            WHEN ecl_prev IS NOT NULL AND ecl_curr IS NULL THEN 'Debitur Lunas'
-            WHEN ecl_prev IS NULL AND ecl_curr IS NOT NULL THEN 'Debitur Baru'
-            WHEN ecl_curr > ecl_prev THEN 'Pembentukan'
-            WHEN ecl_curr < ecl_prev THEN 'Pemulihan'
-            ELSE 'Tetap'
-        END AS kategori
-    FROM gabung
+    count(*) as jumlah_kontrak,
+    sum(coalesce(ecl_curr,0)) as total_ecl_current,
+    sum(coalesce(ecl_prev,0)) as total_ecl_prev,
+    sum(coalesce(ecl_curr,0) - coalesce(ecl_prev,0)) as perubahan_ecl
+from (
+    select *,
+        case
+            when ecl_prev is not null and ecl_curr is null then 'Debitur Lunas'
+            when ecl_prev is null and ecl_curr is not null then 'Debitur Baru'
+            when ecl_curr > ecl_prev then 'Pembentukan'
+            when ecl_curr < ecl_prev then 'Pemulihan'
+            else 'Tetap'
+        end as kategori
+    from gabung
 ) x
-GROUP BY kategori
-ORDER BY kategori;
+group by kategori
+order by kategori;
 `);
-    return result.recordset; // <-- ganti [0] jadi seluruh array
+    return result.rows; // <-- ganti [0] jadi seluruh array
 }
 
 export async function getDataCurrenDate() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-select * from iPSAK71..Ref_CurrentDate
+    const result = await pool.query(`
+select * from ipsak71..ref_currentdate
   `);
-    return result.recordset[0];
+    return result.rows[0];
 }
 
 type Filter = {
@@ -312,54 +311,54 @@ export async function getDataCKPNExportExcel(filter: Filter) {
 
     const request = pool.request();
 
-    request.input("curr_date", sql.Date, currDate);
-    request.input("kategori", sql.VarChar, filter.kategori);
+    request.input("curr_date", '' /* sql.Date */, currDate);
+    request.input("kategori", '' /* sql.VarChar */, filter.kategori);
 
     const query = `
-DECLARE @prev_date DATE = EOMONTH(DATEADD(MONTH, -1, @curr_date));
+declare @prev_date date = eomonth(dateadd(month, -1, @curr_date));
 
-WITH curr AS (
-    SELECT No_Rekening_LBUT AS kontrak, ECL_Final
-    FROM CKPN_Final
-    WHERE Tanggal_Laporan = @curr_date
+with curr as (
+    select no_rekening_lbut as kontrak, ecl_final
+    from ckpn_final
+    where tanggal_laporan = @curr_date
 ),
-prev AS (
-    SELECT No_Rekening_LBUT AS kontrak, ECL_Final
-    FROM iPSAK71_DMM..CKPN_Final
-    WHERE Tanggal_Laporan = @prev_date
+prev as (
+    select no_rekening_lbut as kontrak, ecl_final
+    from ipsak71_dmm..ckpn_final
+    where tanggal_laporan = @prev_date
 ),
-gabung AS (
-    SELECT
-        COALESCE(c.kontrak, p.kontrak) AS kontrak,
-        p.ECL_Final AS ecl_prev,
-        c.ECL_Final AS ecl_curr
-    FROM curr c
-    FULL JOIN prev p ON c.kontrak = p.kontrak
+gabung as (
+    select
+        coalesce(c.kontrak, p.kontrak) as kontrak,
+        p.ecl_final as ecl_prev,
+        c.ecl_final as ecl_curr
+    from curr c
+    full join prev p on c.kontrak = p.kontrak
 )
-SELECT
+select
     kategori,
-    COUNT(*) AS jumlah_kontrak,
-    SUM(ISNULL(ecl_curr,0)) AS total_ecl_current,
-    SUM(ISNULL(ecl_prev,0)) AS total_ecl_prev,
-    SUM(ISNULL(ecl_curr,0) - ISNULL(ecl_prev,0)) AS perubahan_ecl
-FROM (
-    SELECT *,
-        CASE
-            WHEN ecl_prev IS NOT NULL AND ecl_curr IS NULL THEN 'Debitur Lunas'
-            WHEN ecl_prev IS NULL AND ecl_curr IS NOT NULL THEN 'Debitur Baru'
-            WHEN ecl_curr > ecl_prev THEN 'Pembentukan'
-            WHEN ecl_curr < ecl_prev THEN 'Pemulihan'
-            ELSE 'Tetap'
-        END AS kategori
-    FROM gabung
+    count(*) as jumlah_kontrak,
+    sum(coalesce(ecl_curr,0)) as total_ecl_current,
+    sum(coalesce(ecl_prev,0)) as total_ecl_prev,
+    sum(coalesce(ecl_curr,0) - coalesce(ecl_prev,0)) as perubahan_ecl
+from (
+    select *,
+        case
+            when ecl_prev is not null and ecl_curr is null then 'Debitur Lunas'
+            when ecl_prev is null and ecl_curr is not null then 'Debitur Baru'
+            when ecl_curr > ecl_prev then 'Pembentukan'
+            when ecl_curr < ecl_prev then 'Pemulihan'
+            else 'Tetap'
+        end as kategori
+    from gabung
 ) x
-WHERE (@kategori = 'ALL' OR kategori = @kategori)
-GROUP BY kategori
-ORDER BY kategori;
+where (@kategori = 'ALL' or kategori = @kategori)
+group by kategori
+order by kategori;
 `;
     const result = await request.query(query);
-    console.log("CKPN RESULT:", result.recordset);
+    console.log("CKPN RESULT:", result.rows);
     console.log("PARAM:", filter.kategori);
 
-    return result.recordset;
+    return result.rows;
 }

@@ -1,15 +1,15 @@
 import { getPool } from "@/lib/db";
 import { ReportOtomasiTriggerData } from "@/lib/laporan-otomasi-trigger-inspeksi/types/otomasiTrigger";
-import sql from "mssql";
+
 export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
-    const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const q = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
-    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
-      return q.recordset[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].DateNow) {
+      return q.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -28,41 +28,41 @@ export async function getLaporanOtomasiTriggerFromDB(
   const end = periodeEnd || defaultPeriode;
 
   // Fetch Bank Name from Ref_NamaBank
-  const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-  const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
-    ? qBank.recordset[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
+    ? qBank.rows[0].KETERANGAN
     : "PT BANK SYARIAH XYZ";
 
   const userQuery = `
     ;with detail as (
     select 
-    a.Tanggal_Laporan as Tanggal_PosisiData
+    a.tanggal_laporan as tanggal_posisidata
     ,a.jenis_akad
-    ,COunt(b.no_rekening) as Jumlah_TiketBaru
-    ,b.inspection_status as Status_Penugasan
-    , sla_deadline as target_SLA
-    from Kredit A
-    left join tr_lgd_asset_inspection_trigger B on a.Nomor_Rekening = b.no_rekening
-    ,Ref_CurrentDate    
-    where a.DPD > 90
-    group by Tanggal_Laporan, a.Jenis_Akad,inspection_status,sla_deadline
+    ,count(b.no_rekening) as jumlah_tiketbaru
+    ,b.inspection_status as status_penugasan
+    , sla_deadline as target_sla
+    from kredit a
+    left join tr_lgd_asset_inspection_trigger b on a.nomor_rekening = b.no_rekening
+    ,ref_currentdate    
+    where a.dpd > 90
+    group by tanggal_laporan, a.jenis_akad,inspection_status,sla_deadline
     
     )
     
-    select rek.total_rekeningNPF,tk.Total_Tiket
-    , Dateadd(day,1,DateNow) as Batas_Awal -- 1 hari setelah tgl cetak
-    , Dateadd(day,8,DateNow) as Batas_Akhir -- 7 hari setelah tgl cetak
-    ,STUFF(akad.KETERANGAN,1,6,'') as Akad
-    ,Jumlah_TiketBaru
-    ,Status_Penugasan
-    ,target_SLA
-    ,Tanggal_PosisiData
-    from detail A
-    left join (select count(Nomor_Rekening) as total_rekeningNPF from Kredit where DPD > 90 and Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd) rek on 1=1
-    left join (select SUM(Jumlah_TiketBaru) as Total_Tiket from detail) tk on 1=1
-    left join Ref_JenisAkad akad on a.Jenis_Akad = akad.SANDI
-    ,Ref_CurrentDate
-    where a.Tanggal_PosisiData BETWEEN @periodeStart AND @periodeEnd
+    select rek.total_rekeningnpf,tk.total_tiket
+    , dateadd(day,1,datenow) as batas_awal -- 1 hari setelah tgl cetak
+    , dateadd(day,8,datenow) as batas_akhir -- 7 hari setelah tgl cetak
+    ,stuff(akad.keterangan,1,6,'') as akad
+    ,jumlah_tiketbaru
+    ,status_penugasan
+    ,target_sla
+    ,tanggal_posisidata
+    from detail a
+    left join (select count(nomor_rekening) as total_rekeningnpf from kredit where dpd > 90 and tanggal_laporan between @periodeStart and @periodeEnd) rek on 1=1
+    left join (select sum(jumlah_tiketbaru) as total_tiket from detail) tk on 1=1
+    left join ref_jenisakad akad on a.jenis_akad = akad.sandi
+    ,ref_currentdate
+    where a.tanggal_posisidata between @periodeStart and @periodeEnd
   `;
 
   let meta = {
@@ -89,12 +89,12 @@ export async function getLaporanOtomasiTriggerFromDB(
 
   try {
     const qData = await pool.request()
-      .input("periodeStart", sql.Date, new Date(start))
-      .input("periodeEnd", sql.Date, new Date(end))
+      .input("periodeStart", '' /* sql.Date */, new Date(start))
+      .input("periodeEnd", '' /* sql.Date */, new Date(end))
       .query(userQuery);
 
-    if (qData.recordset && qData.recordset.length > 0) {
-      const firstRow = qData.recordset[0];
+    if (qData.rows && qData.rows.length > 0) {
+      const firstRow = qData.rows[0];
 
       meta.totalRekeningNpf = firstRow.total_rekeningNPF || 0;
       meta.totalTiketOts = firstRow.Total_Tiket || 0;
@@ -112,7 +112,7 @@ export async function getLaporanOtomasiTriggerFromDB(
         meta.batasWaktuSla = `${batasAwalStr} s.d ${batasAkhirStr}`;
       }
 
-      data = qData.recordset.map(row => ({
+      data = qData.rows.map(row => ({
         jenisAkad: row.Akad || "-",
         jumlahTiketBaru: Number(row.Jumlah_TiketBaru) || 0,
         statusPenugasan: row.Status_Penugasan || "-",
@@ -134,11 +134,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

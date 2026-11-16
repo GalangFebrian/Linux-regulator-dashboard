@@ -16,20 +16,20 @@ export const getDashboardRincianRecoveryLGD = async (tanggalFilter?: string): Pr
 
   try {
     const pool = await getPool();
-    const qTheme = await pool.request().query(`SELECT * FROM Ref_Dashboard_Theme where is_active='1'`);
-    if (qTheme.recordset.length > 0) {
-      theme = qTheme.recordset[0];
+    const qTheme = await pool.query(`select * from ref_dashboard_theme where is_active = true`);
+    if (qTheme.rows.length > 0) {
+      theme = qTheme.rows[0];
     }
-    const qBank = await pool.request().query(`select top 1 KETERANGAN from Ref_NamaBank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      bankName = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      bankName = qBank.rows[0].KETERANGAN;
     }
 
     if (!tanggalPosisiData) {
       try {
-        const qDate = await pool.request().query(`select FORMAT(EOMONTH(DATEADD(m,-1,DateNow)), 'yyyy-MM-dd') as DateNow from Ref_CurrentDate`);
-        if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-          tanggalPosisiData = qDate.recordset[0].DateNow;
+        const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
+        if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+          tanggalPosisiData = qDate.rows[0].DateNow;
         }
       } catch (e) {
         tanggalPosisiData = "2026-08-31";
@@ -43,21 +43,21 @@ export const getDashboardRincianRecoveryLGD = async (tanggalFilter?: string): Pr
 
     const qAgg = await request.query(`
       select
-        SUM(ISNULL(a.startDefaultBalance,'0')) as Total_Stage2_EAD,
-		    AVG(CASE WHEN a.cashRecoveryRate + a.collateralRecoveryRate > 1 THEN 1 ELSE a.cashRecoveryRate + a.collateralRecoveryRate END) * 100 as Average_RecoveryRate,
-		    SUM(ISNULL(b.Nominal_Biaya,'0')) as Direct_Cost,
-        SUM(ISNULL(a.pv_cash_recovery,'0')) as Cash_Recovery,
-        SUM(ISNULL(b.Nominal_Haircut,'0')) as Haircut,
-        SUM(ISNULL(a.PV_Collateral_Recovery,'0')) as Net_Agunan,
-        SUM(ISNULL(a.totalRecovery,'0')) as Total_Net_Recovery
-      from LGD_Calculation_Detail a
-      left join LGD_Collateral_Recovery b on a.nomorRekening = b.Nomor_Rekening and b.Tanggal_Laporan = @tanggalPosisiData
-      left join Ref_JenisAkad c on a.jenisAkad = c.SANDI
-      where a.tanggalLaporan = @tanggalPosisiData
+        sum(coalesce(a.startdefaultbalance,'0')) as total_stage2_ead,
+		    avg(case when a.cashrecoveryrate + a.collateralrecoveryrate > 1 then 1 else a.cashrecoveryrate + a.collateralrecoveryrate end) * 100 as average_recoveryrate,
+		    sum(coalesce(b.nominal_biaya,'0')) as direct_cost,
+        sum(coalesce(a.pv_cash_recovery,'0')) as cash_recovery,
+        sum(coalesce(b.nominal_haircut,'0')) as haircut,
+        sum(coalesce(a.pv_collateral_recovery,'0')) as net_agunan,
+        sum(coalesce(a.totalrecovery,'0')) as total_net_recovery
+      from lgd_calculation_detail a
+      left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and b.tanggal_laporan = @tanggalPosisiData
+      left join ref_jenisakad c on a.jenisakad = c.sandi
+      where a.tanggallaporan = @tanggalPosisiData
     `);
 
-    if (qAgg.recordset.length > 0) {
-      const agg = qAgg.recordset[0];
+    if (qAgg.rows.length > 0) {
+      const agg = qAgg.rows[0];
       const tEad = agg.Total_Stage2_EAD || 0;
       const avgRec = agg.Average_RecoveryRate || 0;
       const dCost = agg.Direct_Cost || 0;
@@ -97,19 +97,19 @@ export const getDashboardRincianRecoveryLGD = async (tanggalFilter?: string): Pr
 
     const qTable = await request.query(`
       select
-        a.nomorRekening as No_Fasilitas,
-        c.KETERANGAN as Akad,
-        a.startDefaultBalance as EAD_Macet,
-        a.pv_cash_recovery as Cash_Recovery,
-        b.Net_Agunan,
-        a.totalRecovery as Total_Net_Recovery
-      from LGD_Calculation_Detail a
-      left join LGD_Collateral_Recovery b on a.nomorRekening = b.Nomor_Rekening and b.Tanggal_Laporan = @tanggalPosisiData
-      left join Ref_JenisAkad c on a.jenisAkad = c.SANDI
-      where a.tanggalLaporan = @tanggalPosisiData
+        a.nomorrekening as no_fasilitas,
+        c.keterangan as akad,
+        a.startdefaultbalance as ead_macet,
+        a.pv_cash_recovery as cash_recovery,
+        b.net_agunan,
+        a.totalrecovery as total_net_recovery
+      from lgd_calculation_detail a
+      left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and b.tanggal_laporan = @tanggalPosisiData
+      left join ref_jenisakad c on a.jenisakad = c.sandi
+      where a.tanggallaporan = @tanggalPosisiData
     `);
 
-    tableData = qTable.recordset.map((row: any) => ({
+    tableData = qTable.rows.map((row: any) => ({
       noFasilitas: row.No_Fasilitas || "-",
       akad: row.Akad || "-",
       eadMacet: row.EAD_Macet || 0,

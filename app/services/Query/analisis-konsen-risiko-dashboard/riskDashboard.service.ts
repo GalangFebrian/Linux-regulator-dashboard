@@ -2,177 +2,177 @@ import { getPool } from "@/lib/db";
 
 export async function getDataSegmentContribution() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-        WITH CleanMapping AS (
-    SELECT
-        Kode_Segment,
-        STRING_AGG(Parameter_1, ', ') WITHIN GROUP (ORDER BY Parameter_1) AS Nama_Segment
-    FROM (
-            SELECT DISTINCT Kode_Segment, Parameter_1
-            FROM iPSAK71..Mapping_Segment_PD
+    const result = await pool.query(`
+        with cleanmapping as (
+    select
+        kode_segment,
+        string_agg(parameter_1, ', ') within group (order by parameter_1) as nama_segment
+    from (
+            select distinct kode_segment, parameter_1
+            from ipsak71..mapping_segment_pd
         ) t
-    GROUP BY Kode_Segment
+    group by kode_segment
 )
-SELECT
-    a.Tanggal_Laporan,
-    a.Segment,
-    m.Nama_Segment,
-    SUM(ISNULL(a.ECL_Final, 0)) AS ECL_Final,
-    SUM(SUM(ISNULL(a.ECL_Final, 0))) OVER (PARTITION BY a.Tanggal_Laporan) AS Total,
-    CAST((SUM(ISNULL(a.ECL_Final, 0)) * 100.0) / 
-        NULLIF(SUM(SUM(ISNULL(a.ECL_Final, 0))) OVER (PARTITION BY a.Tanggal_Laporan), 0) 
-    AS DECIMAL(18,2)) AS Persentase
-FROM Dashboard_CKPN_Final a
-LEFT JOIN CleanMapping m ON a.Segment = m.Kode_Segment
-WHERE a.Tanggal_Laporan = (SELECT MAX(Tanggal_Laporan) FROM Dashboard_CKPN_Final) -- WAJIB ADA
-GROUP BY a.Tanggal_Laporan, a.Segment, m.Nama_Segment
-ORDER BY a.Segment;
+select
+    a.tanggal_laporan,
+    a.segment,
+    m.nama_segment,
+    sum(coalesce(a.ecl_final, 0)) as ecl_final,
+    sum(sum(coalesce(a.ecl_final, 0))) over (partition by a.tanggal_laporan) as total,
+    cast((sum(coalesce(a.ecl_final, 0)) * 100.0) / 
+        nullif(sum(sum(coalesce(a.ecl_final, 0))) over (partition by a.tanggal_laporan), 0) 
+    as decimal(18,2)) as persentase
+from dashboard_ckpn_final a
+left join cleanmapping m on a.segment = m.kode_segment
+where a.tanggal_laporan = (select max(tanggal_laporan) from dashboard_ckpn_final) -- wajib ada
+group by a.tanggal_laporan, a.segment, m.nama_segment
+order by a.segment;
     `);
-    return result.recordset;
+    return result.rows;
 }
 
 export async function getDataSegmentTrend() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-        WITH Mapping_Clean AS (
-    SELECT
-        Kode_Segment,
-        STRING_AGG(Parameter_1, ', ') WITHIN GROUP (ORDER BY Parameter_1) AS Nama_Segment
-    FROM (
-        SELECT DISTINCT Kode_Segment, Parameter_1 FROM Mapping_Segment_PD
+    const result = await pool.query(`
+        with mapping_clean as (
+    select
+        kode_segment,
+        string_agg(parameter_1, ', ') within group (order by parameter_1) as nama_segment
+    from (
+        select distinct kode_segment, parameter_1 from mapping_segment_pd
     ) a
-    GROUP BY Kode_Segment
+    group by kode_segment
 ),
-all_data AS (
-    SELECT EOMONTH(Tanggal_Laporan) AS Periode, ISNULL(ECL_Final, 0) AS ECL_Final, Segment FROM Dashboard_CKPN_Final
+all_data as (
+    select eomonth(tanggal_laporan) as periode, coalesce(ecl_final, 0) as ecl_final, segment from dashboard_ckpn_final
 ),
-ecl_calculated AS (
-    SELECT
-        Periode, Segment, SUM(ECL_Final) AS ECL_Final,
-        ROW_NUMBER() OVER (PARTITION BY Periode ORDER BY SUM(ECL_Final) DESC) AS RN,
-        SUM(SUM(ECL_Final)) OVER (PARTITION BY Periode) AS Total_ECL_Bulan
-    FROM all_data
-    GROUP BY Periode, Segment
+ecl_calculated as (
+    select
+        periode, segment, sum(ecl_final) as ecl_final,
+        row_number() over (partition by periode order by sum(ecl_final) desc) as rn,
+        sum(sum(ecl_final)) over (partition by periode) as total_ecl_bulan
+    from all_data
+    group by periode, segment
 ),
-date_range AS (
-    SELECT MAX(Periode) AS MaxDate, DATEADD(MONTH, -3, MAX(Periode)) AS StartDate FROM ecl_calculated
+date_range as (
+    select max(periode) as maxdate, dateadd(month, -3, max(periode)) as startdate from ecl_calculated
 )
 
-SELECT
-    e.Periode,
-    e.Segment,
-    m.Nama_Segment,
-    e.ECL_Final,
-    e.RN,
-    CAST((e.ECL_Final / NULLIF(e.Total_ECL_Bulan, 0)) * 100 AS DECIMAL(18,2)) AS Persentase,
-    CASE
-        WHEN e.Periode = d.MaxDate AND ((e.ECL_Final / NULLIF(e.Total_ECL_Bulan, 0)) * 100) >= t.threshold_val
-        THEN REPLACE(
-                REPLACE(
-                    REPLACE(t.pesan_template, '{Segment}', CAST(e.Segment AS VARCHAR) + ' (' + m.Nama_Segment + ')'),
-                    '{Segment}', e.Segment
+select
+    e.periode,
+    e.segment,
+    m.nama_segment,
+    e.ecl_final,
+    e.rn,
+    cast((e.ecl_final / nullif(e.total_ecl_bulan, 0)) * 100 as decimal(18,2)) as persentase,
+    case
+        when e.periode = d.maxdate and ((e.ecl_final / nullif(e.total_ecl_bulan, 0)) * 100) >= t.threshold_val
+        then replace(
+                replace(
+                    replace(t.pesan_template, '{Segment}', cast(e.segment as varchar) + ' (' + m.nama_segment + ')'),
+                    '{Segment}', e.segment
                 ),
-                '{Value}', CAST(CAST((e.ECL_Final / NULLIF(e.Total_ECL_Bulan, 0)) * 100 AS DECIMAL(18,2)) AS VARCHAR)
+                '{Value}', cast(cast((e.ecl_final / nullif(e.total_ecl_bulan, 0)) * 100 as decimal(18,2)) as varchar)
              )
-        ELSE NULL
-    END AS Alert_Message
-FROM ecl_calculated e
-LEFT JOIN Mapping_Clean m ON e.Segment = m.Kode_Segment
-CROSS JOIN date_range d
-LEFT JOIN Master_Risk_Threshold t ON t.kategori = 'Segment_Concentration' AND t.is_active = 1
-WHERE e.Periode BETWEEN d.StartDate AND d.MaxDate AND e.RN <= 3
-ORDER BY e.Periode ASC, e.RN ASC;`);
-    return result.recordset;
+        else null
+    end as alert_message
+from ecl_calculated e
+left join mapping_clean m on e.segment = m.kode_segment
+cross join date_range d
+left join master_risk_threshold t on t.kategori = 'Segment_Concentration' and t.is_active = 1
+where e.periode between d.startdate and d.maxdate and e.rn <= 3
+order by e.periode asc, e.rn asc;`);
+    return result.rows;
 }
 
 export async function getDataProductContribution() {
     const pool = await getPool();
-    const result = await pool.request().query(`
+    const result = await pool.query(`
         select 
-	a.Jenis_Akad,
-	b.KETERANGAN,
-	SUM(a.ECL_Final) as ECL,
-	SUM(SUM(a.ECL_Final)) OVER() as Total_ECL,
-	CAST((SUM(a.ECL_Final) * 100.0) / NULLIF(SUM(SUM(a.ECL_Final)) OVER(), 0) AS DECIMAL(18,2)) as Persentase
-from Dashboard_CKPN_Final a
-inner join Ref_JenisAkad b on a.Jenis_Akad = b.SANDI
-group by a.Jenis_Akad, b.KETERANGAN
-order by ECL desc;
+	a.jenis_akad,
+	b.keterangan,
+	sum(a.ecl_final) as ecl,
+	sum(sum(a.ecl_final)) over() as total_ecl,
+	cast((sum(a.ecl_final) * 100.0) / nullif(sum(sum(a.ecl_final)) over(), 0) as decimal(18,2)) as persentase
+from dashboard_ckpn_final a
+inner join ref_jenisakad b on a.jenis_akad = b.sandi
+group by a.jenis_akad, b.keterangan
+order by ecl desc;
     `);
-    return result.recordset;
+    return result.rows;
 }
 
 export async function getDataProductTrend() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-        WITH product_monthly AS (
-    SELECT
-        a.Tanggal_Laporan,
-        a.Jenis_Akad AS SANDI,
-        LTRIM(RTRIM(SUBSTRING(c.KETERANGAN, CHARINDEX('-', c.KETERANGAN) + 1, LEN(c.KETERANGAN)))) AS KETERANGAN,
-        SUM(ISNULL(a.ECL_Final, 0)) AS Impact
-    FROM Dashboard_CKPN_Final a
-    INNER JOIN Ref_JenisAkad c ON a.Jenis_Akad = c.SANDI
-    GROUP BY a.Tanggal_Laporan, a.Jenis_Akad, c.KETERANGAN
+    const result = await pool.query(`
+        with product_monthly as (
+    select
+        a.tanggal_laporan,
+        a.jenis_akad as sandi,
+        ltrim(rtrim(substring(c.keterangan, strpos(c.keterangan, '-') + 1, length(c.keterangan)))) as keterangan,
+        sum(coalesce(a.ecl_final, 0)) as impact
+    from dashboard_ckpn_final a
+    inner join ref_jenisakad c on a.jenis_akad = c.sandi
+    group by a.tanggal_laporan, a.jenis_akad, c.keterangan
 ),
 
-volatility_calc AS (
-    SELECT
+volatility_calc as (
+    select
         *,
-        LAG(Impact) OVER (PARTITION BY SANDI ORDER BY Tanggal_Laporan) AS Impact_Prev,
-        ((Impact - LAG(Impact) OVER (PARTITION BY SANDI ORDER BY Tanggal_Laporan))
-        / NULLIF(LAG(Impact) OVER (PARTITION BY SANDI ORDER BY Tanggal_Laporan), 0)) * 100.0 AS Volatility_Pct
-    FROM product_monthly
+        lag(impact) over (partition by sandi order by tanggal_laporan) as impact_prev,
+        ((impact - lag(impact) over (partition by sandi order by tanggal_laporan))
+        / nullif(lag(impact) over (partition by sandi order by tanggal_laporan), 0)) * 100.0 as volatility_pct
+    from product_monthly
 )
 
-SELECT
-    v.Tanggal_Laporan,
-    v.SANDI,
-    v.KETERANGAN,
-    v.Impact,
-    CAST(v.Volatility_Pct AS DECIMAL(18,2)) AS Volatilitas_Persen,
-    CASE
-        WHEN v.Tanggal_Laporan = (SELECT MAX(Tanggal_Laporan) FROM product_monthly)
-             AND v.Volatility_Pct >= t.threshold_val
-        THEN REPLACE(
-                REPLACE(t.pesan_template, '{Product}', v.KETERANGAN),
-                '{Value}', CAST(CAST(v.Volatility_Pct AS DECIMAL(18,2)) AS VARCHAR)
+select
+    v.tanggal_laporan,
+    v.sandi,
+    v.keterangan,
+    v.impact,
+    cast(v.volatility_pct as decimal(18,2)) as volatilitas_persen,
+    case
+        when v.tanggal_laporan = (select max(tanggal_laporan) from product_monthly)
+             and v.volatility_pct >= t.threshold_val
+        then replace(
+                replace(t.pesan_template, '{Product}', v.keterangan),
+                '{Value}', cast(cast(v.volatility_pct as decimal(18,2)) as varchar)
              )
-        ELSE NULL
-    END AS Alert_Message
-FROM volatility_calc v
-LEFT JOIN Master_Risk_Threshold t ON t.kategori = 'Product_Volatility' AND t.is_active = 1
-ORDER BY v.Tanggal_Laporan ASC, v.SANDI ASC;;
+        else null
+    end as alert_message
+from volatility_calc v
+left join master_risk_threshold t on t.kategori = 'Product_Volatility' and t.is_active = 1
+order by v.tanggal_laporan asc, v.sandi asc;;
     `);
-    return result.recordset;
+    return result.rows;
 }
 
 export async function getDataTopBorrowers() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-    DECLARE @CurrDate DATE, @PrevDate DATE;
-SELECT @CurrDate = MAX(Tanggal_Laporan) FROM CKPN_Final;
-SET @PrevDate = DATEADD(MONTH, -1, @CurrDate);
+    const result = await pool.query(`
+    declare @CurrDate date, @PrevDate date;
+select @CurrDate = max(tanggal_laporan) from ckpn_final;
+set @PrevDate = dateadd(month, -1, @CurrDate);
 
-SELECT TOP 10
-    a.Nomor_Kontrak as Nomor_Rekening,
-    ISNULL(b.Nama_Debitur, d.Nama_Debitur) as Nama_Debitur,
-    a.Segment,
-    ISNULL(a.Outstanding, 0) as Remaining_Exposure,
-    ISNULL(a.ECL_Final, 0) as ECL_Amount,
-    ISNULL(d.ECL_Final, 0) as ECL_Amount_Last,
-    a.Bucket as Bucket_Curr,
-    d.Bucket as Bucket_Last,
-    a.Stage as Stage_Curr,
-    d.Stage as Stage_Last,
-	REPLACE(t.pesan_template, '{Value}', FORMAT(t.threshold_val, 'N0')) AS Alert_Message
-FROM CKPN_Final a
-left join Dashboard_CKPN_Final d ON a.Nomor_Kontrak = d.Nomor_Kontrak and d.Tanggal_Laporan = @PrevDate
-left join Kredit b ON a.Nomor_Kontrak = b.Nomor_rekening
-, (select * from Master_Risk_Threshold where kategori='Stage_Alert') t
-WHERE a.Tanggal_Laporan = @CurrDate and a.Bucket in (3, 4) and a.Outstanding >= t.threshold_val
-ORDER BY a.Outstanding DESC, a.ECL_Final DESC;`);
+select top 10
+    a.nomor_kontrak as nomor_rekening,
+    coalesce(b.nama_debitur, d.nama_debitur) as nama_debitur,
+    a.segment,
+    coalesce(a.outstanding, 0) as remaining_exposure,
+    coalesce(a.ecl_final, 0) as ecl_amount,
+    coalesce(d.ecl_final, 0) as ecl_amount_last,
+    a.bucket as bucket_curr,
+    d.bucket as bucket_last,
+    a.stage as stage_curr,
+    d.stage as stage_last,
+	replace(t.pesan_template, '{Value}', format(t.threshold_val, 'N0')) as alert_message
+from ckpn_final a
+left join dashboard_ckpn_final d on a.nomor_kontrak = d.nomor_kontrak and d.tanggal_laporan = @PrevDate
+left join kredit b on a.nomor_kontrak = b.nomor_rekening
+, (select * from master_risk_threshold where kategori='Stage_Alert') t
+where a.tanggal_laporan = @CurrDate and a.bucket in (3, 4) and a.outstanding >= t.threshold_val
+order by a.outstanding desc, a.ecl_final desc;`);
 
-    console.log("Heat Map:", result.recordset);
-    return result.recordset; // <-- ganti [0] jadi seluruh array
+    console.log("Heat Map:", result.rows);
+    return result.rows; // <-- ganti [0] jadi seluruh array
 }

@@ -1,6 +1,5 @@
 import { getPool } from "@/lib/db";
 import { ReportBiayaRestorasiUjrahData } from "@/lib/laporan-biaya-restorasi-ujrah/types/biayaRestorasiUjrah";
-import sql from "mssql";
 
 export async function getLaporanBiayaRestorasiUjrahFromDB(
   periodeStart?: string,
@@ -8,23 +7,23 @@ export async function getLaporanBiayaRestorasiUjrahFromDB(
 ): Promise<ReportBiayaRestorasiUjrahData> {
   const pool = await getPool();
 
-  const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-  const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
-    ? qBank.recordset[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
+    ? qBank.rows[0].KETERANGAN
     : "PT BANK SYARIAH XYZ";
 
   let start = periodeStart;
   let end = periodeEnd;
 
   if (!start || !end) {
-    const qDefault = await pool.request().query(`
-      SELECT MAX(b.Tanggal_Laporan) as maxDate 
-      FROM tr_lgd_asset_inspection_trigger a
-      LEFT JOIN Source_LGD_Collateral_Recovery b on a.no_rekening = b.Nomor_rekening and a.no_agunan = b.Kode_RegisterAgunan
+    const qDefault = await pool.query(`
+      select max(b.tanggal_laporan) as maxdate 
+      from tr_lgd_asset_inspection_trigger a
+      left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
     `);
 
-    if (qDefault.recordset.length > 0 && qDefault.recordset[0].maxDate) {
-      const dbMaxDate = new Date(qDefault.recordset[0].maxDate);
+    if (qDefault.rows.length > 0 && qDefault.rows[0].maxDate) {
+      const dbMaxDate = new Date(qDefault.rows[0].maxDate);
       start = dbMaxDate.toISOString().split("T")[0];
       end = start;
     } else {
@@ -34,36 +33,36 @@ export async function getLaporanBiayaRestorasiUjrahFromDB(
   }
 
   const userQuery = `
-    select Status_KelayakanPerbaikan, COUNT(Kode_RegisterAgunan) as Jml_Aset
-    ,SUM(Estimasi_Material) Estimasi_Material
-    ,SUM(Estimasi_UjrahJasa) Estimasi_UjrahJasa
-    ,SUM(Estimasi_Material+Estimasi_UjrahJasa) Total_Potongan
+    select status_kelayakanperbaikan, count(kode_registeragunan) as jml_aset
+    ,sum(estimasi_material) estimasi_material
+    ,sum(estimasi_ujrahjasa) estimasi_ujrahjasa
+    ,sum(estimasi_material+estimasi_ujrahjasa) total_potongan
     from (
       select 
-      Kode_RegisterAgunan
-      ,Nominal_Biaya  as Estimasi_UjrahJasa
-      ,0 as Estimasi_Material -- Konfirmasi
-      ,CASE 
-           WHEN Nilai_Agunan <= 0 THEN 1.0000 
-           ELSE ROUND((Nominal_Biaya) / Nilai_Agunan, 4) 
-      END AS repair_to_nrv_ratio
-      ,CASE 
-              WHEN (CASE  WHEN Nilai_Agunan <= 0 THEN 1.0000  ELSE ROUND((Nominal_Biaya) / Nilai_Agunan, 4)  END) <= 0.4000 THEN 'Layak Reparasi'
-              ELSE 'Tidak Layak'
-          END AS Status_KelayakanPerbaikan
-      ,b.Tanggal_Laporan
-      from tr_lgd_asset_inspection_trigger A
-      left join Source_LGD_Collateral_Recovery B on a.no_rekening = b.Nomor_rekening and a.no_agunan = b.Kode_RegisterAgunan
-      where b.Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd
-    )Z group by Status_KelayakanPerbaikan
+      kode_registeragunan
+      ,nominal_biaya  as estimasi_ujrahjasa
+      ,0 as estimasi_material -- konfirmasi
+      ,case 
+           when nilai_agunan <= 0 then 1.0000 
+           else round((nominal_biaya) / nilai_agunan, 4) 
+      end as repair_to_nrv_ratio
+      ,case 
+              when (case  when nilai_agunan <= 0 then 1.0000  else round((nominal_biaya) / nilai_agunan, 4)  end) <= 0.4000 then 'Layak Reparasi'
+              else 'Tidak Layak'
+          end as status_kelayakanperbaikan
+      ,b.tanggal_laporan
+      from tr_lgd_asset_inspection_trigger a
+      left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
+      where b.tanggal_laporan between @periodeStart and @periodeEnd
+    )z group by status_kelayakanperbaikan
   `;
 
   const qData = await pool.request()
-    .input("periodeStart", sql.VarChar, start)
-    .input("periodeEnd", sql.VarChar, end)
+    .input("periodeStart", '' /* sql.VarChar */, start)
+    .input("periodeEnd", '' /* sql.VarChar */, end)
     .query(userQuery);
 
-  const kelayakanData = qData.recordset.map(row => ({
+  const kelayakanData = qData.rows.map(row => ({
     statusKelayakan: row.Status_KelayakanPerbaikan || "-",
     jmlAset: row.Jml_Aset || 0,
     estimasiMaterial: row.Estimasi_Material || 0,
@@ -104,11 +103,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

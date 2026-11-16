@@ -2,188 +2,188 @@ import { getPool } from "@/lib/db";
 
 export async function getDataStrategicKPICard() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-    WITH all_data AS (
-    -- DATA CURRENT
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        ISNULL(ECL_Final,0) AS ECL,
-        ISNULL(Outstanding,0) AS Outstanding,
+    const result = await pool.query(`
+    with all_data as (
+    -- data current
+    select
+        eomonth(tanggal_laporan) as periode,
+        coalesce(ecl_final,0) as ecl,
+        coalesce(outstanding,0) as outstanding,
         bucket,
-        Stage
-    FROM CKPN_Final
+        stage
+    from ckpn_final
 
-    UNION ALL
+    union all
 
-    -- DATA HISTORY
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        ISNULL(ECL_Final,0),
-        ISNULL(Outstanding,0),
+    -- data history
+    select
+        eomonth(tanggal_laporan) as periode,
+        coalesce(ecl_final,0),
+        coalesce(outstanding,0),
         bucket,
-        Stage
-    FROM iPSAK71_DMM..CKPN_Final
+        stage
+    from ipsak71_dmm..ckpn_final
 ),
 
-agg AS (
-    SELECT
-        Periode,
+agg as (
+    select
+        periode,
 
-        -- TOTAL ECL
-        SUM(ECL) AS Total_ECL,
+        -- total ecl
+        sum(ecl) as total_ecl,
 
-        -- NPF RATIO
-        SUM(CASE WHEN bucket IN (3,4,5) OR Stage='2'
-                 THEN Outstanding END)
-        / NULLIF(SUM(Outstanding),0) AS NPF_Ratio,
+        -- npf ratio
+        sum(case when bucket in (3,4,5) or stage='2'
+                 then outstanding end)
+        / nullif(sum(outstanding),0) as npf_ratio,
 
-        -- COVERAGE
-        SUM(ECL)
-        / NULLIF(
-            SUM(CASE WHEN bucket IN (3,4,5) OR Stage='2'
-                     THEN Outstanding END),
+        -- coverage
+        sum(ecl)
+        / nullif(
+            sum(case when bucket in (3,4,5) or stage='2'
+                     then outstanding end),
             0
-        ) AS Coverage
+        ) as coverage
 
-    FROM all_data
-    GROUP BY Periode
+    from all_data
+    group by periode
 ),
 
-ranked AS (
-    SELECT *,
-           ROW_NUMBER() OVER (ORDER BY Periode DESC) AS rn
-    FROM agg
+ranked as (
+    select *,
+           row_number() over (order by periode desc) as rn
+    from agg
 )
 
-SELECT
-    -- ECL
-    MAX(CASE WHEN rn = 1 THEN Total_ECL END) AS Current_ECL,
-    MAX(CASE WHEN rn = 2 THEN Total_ECL END) AS Prev_ECL,
+select
+    -- ecl
+    max(case when rn = 1 then total_ecl end) as current_ecl,
+    max(case when rn = 2 then total_ecl end) as prev_ecl,
 
-    -- NPF
-    MAX(CASE WHEN rn = 1 THEN NPF_Ratio END) AS Current_NPF,
-    MAX(CASE WHEN rn = 2 THEN NPF_Ratio END) AS Prev_NPF,
+    -- npf
+    max(case when rn = 1 then npf_ratio end) as current_npf,
+    max(case when rn = 2 then npf_ratio end) as prev_npf,
 
-    -- COVERAGE
-    MAX(CASE WHEN rn = 1 THEN Coverage END) AS Current_Cov,
-    MAX(CASE WHEN rn = 2 THEN Coverage END) AS Prev_Cov
-FROM ranked;
+    -- coverage
+    max(case when rn = 1 then coverage end) as current_cov,
+    max(case when rn = 2 then coverage end) as prev_cov
+from ranked;
   `);
-    return result.recordset[0];
+    return result.rows[0];
 }
 
 export async function getDataStrategicPD() {
   const pool = await getPool();
-  const result = await pool.request().query(`
-WITH filtered_pd AS (
-    SELECT 
-        UPPER(TRIM(Notes)) AS category,
-        YEAR(periode) AS year,
+  const result = await pool.query(`
+with filtered_pd as (
+    select 
+        upper(trim(notes)) as category,
+        year(periode) as year,
         value
-    FROM PD_Yearly_MPDBobot
-    WHERE YEAR(periode) IN (YEAR(GETDATE())-1, YEAR(GETDATE()))
+    from pd_yearly_mpdbobot
+    where year(periode) in (year(getdate())-1, year(getdate()))
 ),
-yearly_avg AS (
-    SELECT
+yearly_avg as (
+    select
         category,
         year,
-        ROUND(AVG(value) * 100, 4) AS weighted_avg_pd_percent
-    FROM filtered_pd
-    GROUP BY category, year
+        round(avg(value) * 100, 4) as weighted_avg_pd_percent
+    from filtered_pd
+    group by category, year
 )
-SELECT
+select
     category,
-    MAX(CASE WHEN year = YEAR(GETDATE())-1 THEN weighted_avg_pd_percent END) AS prev_year,
-    MAX(CASE WHEN year = YEAR(GETDATE()) THEN weighted_avg_pd_percent END) AS current_year
-FROM yearly_avg
-GROUP BY category;
+    max(case when year = year(getdate())-1 then weighted_avg_pd_percent end) as prev_year,
+    max(case when year = year(getdate()) then weighted_avg_pd_percent end) as current_year
+from yearly_avg
+group by category;
   `);
-  return result.recordset;
+  return result.rows;
 }
 
 export async function getDataECLVSNPFGrowthComparison() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-WITH all_data AS (
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        ISNULL(ECL_Final,0) AS ECL,
-        ISNULL(Outstanding,0) AS Outstanding,
+    const result = await pool.query(`
+with all_data as (
+    select
+        eomonth(tanggal_laporan) as periode,
+        coalesce(ecl_final,0) as ecl,
+        coalesce(outstanding,0) as outstanding,
         bucket,
-        Stage
-    FROM CKPN_Final
+        stage
+    from ckpn_final
 
-    UNION ALL
+    union all
 
-    SELECT
-        EOMONTH(Tanggal_Laporan) AS Periode,
-        ISNULL(ECL_Final,0),
-        ISNULL(Outstanding,0),
+    select
+        eomonth(tanggal_laporan) as periode,
+        coalesce(ecl_final,0),
+        coalesce(outstanding,0),
         bucket,
-        Stage
-    FROM iPSAK71_DMM..CKPN_Final
+        stage
+    from ipsak71_dmm..ckpn_final
 ),
 
-agg AS (
-    SELECT
-        Periode,
-        SUM(ECL) AS Total_ECL,
-        SUM(CASE WHEN bucket IN (3,4,5) OR Stage='2' THEN Outstanding END) 
-            / NULLIF(SUM(Outstanding),0) AS NPF_Ratio
-    FROM all_data
-    GROUP BY Periode
+agg as (
+    select
+        periode,
+        sum(ecl) as total_ecl,
+        sum(case when bucket in (3,4,5) or stage='2' then outstanding end) 
+            / nullif(sum(outstanding),0) as npf_ratio
+    from all_data
+    group by periode
 ),
 
--- Ambil hanya 6 bulan terakhir
-last6 AS (
-    SELECT *
-    FROM agg
-    WHERE Periode >= '2024-07-30'--DATEADD(MONTH, -5, EOMONTH(GETDATE()))  -- 5 bulan ke belakang + bulan sekarang
+-- ambil hanya 6 bulan terakhir
+last6 as (
+    select *
+    from agg
+    where periode >= '2024-07-30'--dateadd(month, -5, eomonth(getdate()))  -- 5 bulan ke belakang + bulan sekarang
 ),
 
--- Hitung growth dibanding bulan sebelumnya
-series AS (
-    SELECT 
-        Periode,
-        Total_ECL,
-        NPF_Ratio,
-        LAG(Total_ECL) OVER (ORDER BY Periode) AS Prev_ECL,
-        LAG(NPF_Ratio) OVER (ORDER BY Periode) AS Prev_NPF
-    FROM last6
+-- hitung growth dibanding bulan sebelumnya
+series as (
+    select 
+        periode,
+        total_ecl,
+        npf_ratio,
+        lag(total_ecl) over (order by periode) as prev_ecl,
+        lag(npf_ratio) over (order by periode) as prev_npf
+    from last6
 )
 
-SELECT
-    FORMAT(Periode,'yyyy-MM') AS period,
-    Total_ECL AS eclAmount,
-    NPF_Ratio * 100 AS npfAmount,  -- convert ke persen
-    CASE 
-        WHEN Prev_ECL IS NULL THEN 0
-        ELSE ROUND((Total_ECL - Prev_ECL) * 100.0 / Prev_ECL,2)
-    END AS eclGrowth,
-    CASE
-        WHEN Prev_NPF IS NULL THEN 0
-        ELSE ROUND((NPF_Ratio - Prev_NPF) * 100.0 / Prev_NPF,2)
-    END AS npfGrowth
-FROM series
-ORDER BY Periode;
+select
+    format(periode,'yyyy-MM') as period,
+    total_ecl as eclamount,
+    npf_ratio * 100 as npfamount,  -- convert ke persen
+    case 
+        when prev_ecl is null then 0
+        else round((total_ecl - prev_ecl) * 100.0 / prev_ecl,2)
+    end as eclgrowth,
+    case
+        when prev_npf is null then 0
+        else round((npf_ratio - prev_npf) * 100.0 / prev_npf,2)
+    end as npfgrowth
+from series
+order by periode;
 `);
-    return result.recordset;
+    return result.rows;
 }
 
 export async function getDataSectorialRiskHeatMap() {
     const pool = await getPool();
-    const result = await pool.request().query(`
-select Segment,
-sum(ISNULL(Outstanding,0)) as Outstanding,
-SUM(ISNULL(ECL_Final,0)) as ECL_Amount,
-SUM(ISNULL(ECL_Final,0))/nullif(sum(ISNULL(Outstanding,0)),0) as ECL_Ratio,
-COUNT(Nomor_Kontrak) as Accounts,
-case when (SUM(ISNULL(ECL_Final,0))/nullif(sum(ISNULL(Outstanding,0)),0) > 0.05) then 'Critical'
-when (SUM(ISNULL(ECL_Final,0))/nullif(sum(ISNULL(Outstanding,0)),0) <= 0.04) then 'Medium'
-when (SUM(ISNULL(ECL_Final,0))/nullif(sum(ISNULL(Outstanding,0)),0) <= 0.05) then 'High'
-else 'Low' end as Risk_Level --- logic risk level 
-from CKPN_Final a
-group by Segment;
+    const result = await pool.query(`
+select segment,
+sum(coalesce(outstanding,0)) as outstanding,
+sum(coalesce(ecl_final,0)) as ecl_amount,
+sum(coalesce(ecl_final,0))/nullif(sum(coalesce(outstanding,0)),0) as ecl_ratio,
+count(nomor_kontrak) as accounts,
+case when (sum(coalesce(ecl_final,0))/nullif(sum(coalesce(outstanding,0)),0) > 0.05) then 'Critical'
+when (sum(coalesce(ecl_final,0))/nullif(sum(coalesce(outstanding,0)),0) <= 0.04) then 'Medium'
+when (sum(coalesce(ecl_final,0))/nullif(sum(coalesce(outstanding,0)),0) <= 0.05) then 'High'
+else 'Low' end as risk_level --- logic risk level 
+from ckpn_final a
+group by segment;
 `);
-    return result.recordset;
+    return result.rows;
 }

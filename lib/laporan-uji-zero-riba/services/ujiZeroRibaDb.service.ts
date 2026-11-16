@@ -11,13 +11,13 @@ export async function getLaporanUjiZeroRibaFromDB(
   let defaultDate = "2026-07-31";
   try {
     const pool = await getPool();
-    const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-    if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-      bankName = qBank.recordset[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+      bankName = qBank.rows[0].KETERANGAN;
     }
-    const qDate = await pool.request().query(`select CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) as DateNow from Ref_CurrentDate`);
-    if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-      defaultDate = qDate.recordset[0].DateNow;
+    const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
+    if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+      defaultDate = qDate.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Failed to fetch bank name, using default", error);
@@ -34,40 +34,42 @@ export async function getLaporanUjiZeroRibaFromDB(
   }
 
   let agregasiData: any = {
-    totalFasilitasDiverifikasi: 245670,
+    totalFasilitasDiverifikasi: 0,
     angkaMasukanEngine: {
-      totalUltimateEadInput: 35665480000000.00,
+      totalUltimateEadInput: 0,
     },
     rekonstruksiUlang: {
-      grossPiutangKotorCbs: 35450880500000.00,
-      unearnedMarginRejected: 6815150500000.00,
-      marginSuspenseRejected: 350150000000.00,
-      ccfOffBalanceSteril: 7379900000000.00,
-      totalRecalculatedHalalBaseline: 35665480000000.00,
+      grossPiutangKotorCbs: 0,
+      unearnedMarginRejected: 0,
+      marginSuspenseRejected: 0,
+      ccfOffBalanceSteril: 0,
+      totalRecalculatedHalalBaseline: 0,
     },
     selisihKontaminasiRiba: 0.00,
-    statusVariance: "HALAL",
+    statusVariance: "-",
   };
 
   try {
     const pool = await getPool();
     const query = `
       select
-      COUNT(Nomor_Rekening) as Total_Fasilitas
-      ,SUM(BakiDebet_Used_Unused) as Total_EAD_Ultimade 
-      ,SUM(ISNULL(Baki_Debet,0) + ISNULL(saldoMarginDitangguhkan,0) + ISNULL(Tunggakan_MarginImbalan,0) + ISNULL(Denda_Keterlambatan,0)) as Gross
-      ,SUM(saldoMarginDitangguhkan) as Proyeksi1
-      ,SUM(Tunggakan_MarginImbalan) as Proyeksi2
-      ,SUM(EAD_Unused) as CCF_OFFBall
-      from EAD_For_Loan where Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd 
+      distinct
+      total_fasilitas
+      ,total_ead_ultimade 
+      ,gross
+      ,proyeksi1
+      ,proyeksi2
+      ,ccf_offball
+      from report_backtesting_ckpn_zeroriba_baseline_verification 
+      where tanggal_laporan between @periodeStart and @periodeEnd 
     `;
     const qAgregasi = await pool.request()
       .input("periodeStart", pStart)
       .input("periodeEnd", pEnd)
       .query(query);
 
-    if (qAgregasi.recordset.length > 0) {
-      const row = qAgregasi.recordset[0];
+    if (qAgregasi.rows.length > 0) {
+      const row = qAgregasi.rows[0];
       const totalFasilitas = row.Total_Fasilitas || 0;
       const totalEadUltimade = row.Total_EAD_Ultimade || 0;
       const gross = row.Gross || 0;
@@ -126,37 +128,34 @@ export async function getLaporanUjiZeroRibaFromDB(
   try {
     if (noRekening) {
       const pool = await getPool();
-      let qFilter = " AND a.Nomor_Rekening = @noRekening ";
-      const querySampel = `
-        select TOP 1
-        a.Nomor_Rekening
-        ,c.name as segmen
-        ,a.BakiDebet_Used_Unused as Ultimate_EAD
-        ,ISNULL(b.Baki_Debet,0) + ISNULL(b.saldoMarginDitangguhkan,0) as Unearned
-        ,b.saldoMarginDitangguhkan as Pemotongan 
-        from EAD_For_Loan a
-        inner join Kredit b on a.Nomor_Rekening = b.Nomor_rekening and a.Tanggal_Laporan = b.Tanggal_Laporan
-        left join (select * from segment where KodeForm='ECL') c on a.Segmen = c.id
-        where a.Tanggal_Laporan BETWEEN @periodeStart AND @periodeEnd ${qFilter}
+      let qFilter = " AND Nomor_Rekening = @noRekening ";
+      const querySampel =  `
+        select nomor_rekening
+        ,segmen
+        ,ultimate_ead
+        ,unearned
+        ,pemotongan
+         from report_backtesting_ckpn_zeroriba_baseline_verification limit 1
+        where tanggal_laporan between @periodeStart and @periodeEnd ${qFilter}
       `;
 
       const reqSampel = pool.request()
         .input("periodeStart", pStart)
         .input("periodeEnd", pEnd)
         .input("noRekening", noRekening);
-      
+
       const qSampel = await reqSampel.query(querySampel);
 
-      if (qSampel.recordset.length > 0) {
-        const row = qSampel.recordset[0];
+      if (qSampel.rows.length > 0) {
+        const row = qSampel.rows[0];
         const unearned = row.Unearned || 0;
         const pemotongan = row.Pemotongan || 0;
         const ultimateEad = row.Ultimate_EAD || 0;
         const hasilRekonstruksi = unearned - pemotongan;
-        
+
         let selisih = ultimateEad - hasilRekonstruksi;
         let statusTagging = "[ HARAM_CONTAMINATED ]";
-        
+
         if (Math.abs(selisih) <= 1000) {
           selisih = 0;
           statusTagging = "[ HALAL_BASELINE_VERIFIED ]";
@@ -214,11 +213,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);

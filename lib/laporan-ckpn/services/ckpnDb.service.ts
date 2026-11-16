@@ -1,16 +1,15 @@
 import { getPool } from "@/lib/db";
 import { ReportCkpnData } from "@/lib/laporan-ckpn/types/ckpn";
-import sql from "mssql";
 
 export async function getDefaultPeriode(): Promise<string> {
   try {
     const pool = await getPool();
-    const q = await pool.request().query(`
-      SELECT TOP 1 CONVERT(varchar(10), EOMONTH(DATEADD(m,-1,DateNow)), 120) AS DateNow
-      FROM Ref_CurrentDate
+    const q = await pool.query(`
+      select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
+       from ref_currentdate limit 1
     `);
-    if (q.recordset.length > 0 && q.recordset[0].DateNow) {
-      return q.recordset[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].DateNow) {
+      return q.rows[0].DateNow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -21,11 +20,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);
@@ -73,9 +72,9 @@ export async function getLaporanCkpnFromDB(
 
     // Fetch Bank Name
     try {
-      const qBank = await pool.request().query(`SELECT TOP 1 KETERANGAN FROM Ref_namabank`);
-      if (qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN) {
-        bankName = qBank.recordset[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
+        bankName = qBank.rows[0].KETERANGAN;
       }
     } catch (e) {
       console.warn("Failed to fetch bank name", e);
@@ -83,98 +82,98 @@ export async function getLaporanCkpnFromDB(
 
     // Fetch Filter Options
     try {
-      const qPeriode = await pool.request().query(`select SANDI,Sandi+' - '+KETERANGAN as KETERANGAN from Ref_PeriodePelaporan where Sandi in ('D','W','M')`);
-      filterOptions.periodeLaporan = qPeriode.recordset.map(r => ({ sandi: r.SANDI, keterangan: r.KETERANGAN }));
+      const qPeriode = await pool.query(`select sandi,sandi+' - '+keterangan as keterangan from ref_periodepelaporan where sandi in ('D','W','M')`);
+      filterOptions.periodeLaporan = qPeriode.rows.map(r => ({ sandi: r.SANDI, keterangan: r.KETERANGAN }));
 
-      const qSegment = await pool.request().query(`select id as Sandi,LTRIM(SUBSTRING([name], CHARINDEX('-', [name]) + 1, LEN([name]))) as Keterangan from segment where KodeForm='ECL' and id!='99'`);
-      filterOptions.segment = qSegment.recordset.map(r => ({ sandi: r.Sandi, keterangan: r.Keterangan }));
+      const qSegment = await pool.query(`select id as sandi,ltrim(substring(name, strpos(name, '-') + 1, length(name))) as keterangan from segment where kodeform='ECL' and id!='99'`);
+      filterOptions.segment = qSegment.rows.map(r => ({ sandi: r.Sandi, keterangan: r.Keterangan }));
 
-      const qBucket = await pool.request().query(`select bucket_group from bucket_group`);
-      filterOptions.bucket = qBucket.recordset.map(r => ({ sandi: r.bucket_group, keterangan: r.bucket_group }));
+      const qBucket = await pool.query(`select bucket_group from bucket_group`);
+      filterOptions.bucket = qBucket.rows.map(r => ({ sandi: r.bucket_group, keterangan: r.bucket_group }));
 
-      const qMetode = await pool.request().query(`select Sandi,Keterangan from Ref_MetodePerhitunganCKPN`);
-      filterOptions.metodeCkpn = qMetode.recordset.map(r => ({ sandi: r.Sandi, keterangan: r.Keterangan }));
+      const qMetode = await pool.query(`select sandi,keterangan from ref_metodeperhitunganckpn`);
+      filterOptions.metodeCkpn = qMetode.rows.map(r => ({ sandi: r.Sandi, keterangan: r.Keterangan }));
 
-      const qJenisAkad = await pool.request().query(`select SANDI,KETERANGAN from Ref_JenisAkad`);
-      filterOptions.jenisAkad = qJenisAkad.recordset.map(r => ({ sandi: r.SANDI, keterangan: r.KETERANGAN }));
+      const qJenisAkad = await pool.query(`select sandi,keterangan from ref_jenisakad`);
+      filterOptions.jenisAkad = qJenisAkad.rows.map(r => ({ sandi: r.SANDI, keterangan: r.KETERANGAN }));
     } catch (err) {
       console.warn("Failed to fetch filter options", err);
     }
 
     try {
       let query = `
-        select TOP 2000
-        a.Tanggal_Laporan as Tanggal_Laporan,
-        a.Nomor_Kontrak as Nomor_Kontrak,
-        b.CIF as CIF,
-        b.Nama_Debitur as Nama_Debitur,
-        a.Branch_Code as Kode_Cabang,
-        a.Segment as Segment,
-        a.DPD as DPD,
-        a.Bucket as Bucket,
-        a.Stage as Stage,
-        b.Kode_Valuta as Jenis_Valuta,
-        a.Plafond as Plafond,
-        a.Outstanding as Outstanding,
-        b.Baki_Debet_Original_Currency as Nilai_DalamMata_UangAsal,
-        a.Nilai_Agunan as Nilai_Agunan,
-        a.EIR as EIR,
-        a.[Status] as Status,
-        ECL_Individual as ECL_Individual,
-        ECL_Normal_Pokok as CKPN_Normal_Pokok,
-        ECL_Worst_Pokok as CKPN_WORST_Pokok,
-        ECL_Best_Pokok as CKPN_BEST_Pokok,
-        ECL_Normal_Bunga as CKPN_Normal_Bunga,
-        ECL_Worst_Bunga as CKPN_WORST_Bunga,
-        ECL_Best_Bunga as CKPN_BEST_Bunga,
-        a.ECL_Final as ECL_Final,
-        isnull(a.ECL_Original,0) as ECL_Original,
-        isnull(a.ecl_FinalSystem,0) as ECL_FinalSystem ,
-        isnull(Approve,'R') as Approve,
-        a.Flag_StatusData as Flag_StatusData,
-        a.Periode_Laporan
+        select top 2000
+        a.tanggal_laporan as tanggal_laporan,
+        a.nomor_kontrak as nomor_kontrak,
+        b.cif as cif,
+        b.nama_debitur as nama_debitur,
+        a.branch_code as kode_cabang,
+        a.segment as segment,
+        a.dpd as dpd,
+        a.bucket as bucket,
+        a.stage as stage,
+        b.kode_valuta as jenis_valuta,
+        a.plafond as plafond,
+        a.outstanding as outstanding,
+        b.baki_debet_original_currency as nilai_dalammata_uangasal,
+        a.nilai_agunan as nilai_agunan,
+        a.eir as eir,
+        a.status as status,
+        ecl_individual as ecl_individual,
+        ecl_normal_pokok as ckpn_normal_pokok,
+        ecl_worst_pokok as ckpn_worst_pokok,
+        ecl_best_pokok as ckpn_best_pokok,
+        ecl_normal_bunga as ckpn_normal_bunga,
+        ecl_worst_bunga as ckpn_worst_bunga,
+        ecl_best_bunga as ckpn_best_bunga,
+        a.ecl_final as ecl_final,
+        coalesce(a.ecl_original,0) as ecl_original,
+        coalesce(a.ecl_finalsystem,0) as ecl_finalsystem ,
+        coalesce(approve,'R') as approve,
+        a.flag_statusdata as flag_statusdata,
+        a.periode_laporan
 
-        from dbo.CKPN_Final as a
-        inner join Kredit as b on a.Nomor_Kontrak = b.Nomor_rekening and a.Tanggal_Laporan = b.Tanggal_Laporan
-        WHERE 1=1
+        from dbo.ckpn_final as a
+        inner join kredit as b on a.nomor_kontrak = b.nomor_rekening and a.tanggal_laporan = b.tanggal_laporan
+        where 1=1
       `;
 
       const request = pool.request();
 
       if (periodeStart) {
         query += ` AND a.Tanggal_Laporan = @PosisiData`;
-        request.input("PosisiData", sql.Date, periodeStart);
+        request.input("PosisiData", '' /* sql.Date */, periodeStart);
       }
 
       if (periodeLaporan && periodeLaporan !== 'ALL') {
         query += ` AND a.Periode_Laporan = @PeriodeLaporan`;
-        request.input("PeriodeLaporan", sql.VarChar, periodeLaporan);
+        request.input("PeriodeLaporan", '' /* sql.VarChar */, periodeLaporan);
       }
       if (segment && segment !== 'ALL') {
         query += ` AND a.Segment IN (@Segment)`;
-        request.input("Segment", sql.VarChar, segment);
+        request.input("Segment", '' /* sql.VarChar */, segment);
       }
       if (bucket && bucket !== 'ALL') {
         query += ` AND a.Bucket LIKE @Bucket`;
-        request.input("Bucket", sql.VarChar, bucket);
+        request.input("Bucket", '' /* sql.VarChar */, bucket);
       }
       if (metodeCkpn && metodeCkpn !== 'ALL') {
         query += ` AND a.[Status] = @Status`;
-        request.input("Status", sql.VarChar, metodeCkpn);
+        request.input("Status", '' /* sql.VarChar */, metodeCkpn);
       }
       if (jenisAkad && jenisAkad !== 'ALL') {
         query += ` AND b.Jenis_Akad = @jenisAkad`;
-        request.input("jenisAkad", sql.VarChar, jenisAkad);
+        request.input("jenisAkad", '' /* sql.VarChar */, jenisAkad);
       }
 
       if (searchQuery) {
         query += ` AND (a.Nomor_Kontrak LIKE @search OR b.CIF LIKE @search)`;
-        request.input("search", sql.VarChar, `%${searchQuery}%`);
+        request.input("search", '' /* sql.VarChar */, `%${searchQuery}%`);
       }
 
       const qData = await request.query(query);
 
-      data = qData.recordset;
+      data = qData.rows;
     } catch (e) {
       console.error("Error executing report query:", e);
     }

@@ -6,31 +6,31 @@ export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloo
 
   let theme = null;
   try {
-    const qTheme = await pool.request().query(`
+    const qTheme = await pool.query(`
       select 
         id, theme_name, is_active, color_bg_header, color_text_primary, 
         color_text_muted, color_bg_box, color_border, color_accent, updated_at
-      From Ref_Dashboard_Theme 
-      where is_active = 1
+      from ref_dashboard_theme 
+      where is_active = true
     `);
-    if (qTheme.recordset.length > 0) {
-      theme = qTheme.recordset[0];
+    if (qTheme.rows.length > 0) {
+      theme = qTheme.rows[0];
     }
   } catch (e) {
     console.error("Failed to fetch theme:", e);
   }
 
   // 0. Fetch Bank Name
-  const qBank = await pool.request().query(`select top 1 KETERANGAN from Ref_NamaBank`);
-  const bankName = qBank.recordset.length > 0 && qBank.recordset[0].KETERANGAN
-    ? qBank.recordset[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
+    ? qBank.rows[0].KETERANGAN
     : "PT Bank Syariah";
 
   // 1. Fetch Snapshot Date
-  const qDate = await pool.request().query(`select EOMONTH(DATEADD(m,-1,DateNow)) as DateNow from Ref_CurrentDate`);
+  const qDate = await pool.query(`select (date_trunc('month', datenow))::date - 1 as datenow from ref_currentdate`);
   let snapshotDate = "";
-  if (qDate.recordset.length > 0 && qDate.recordset[0].DateNow) {
-    const d = qDate.recordset[0].DateNow;
+  if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
+    const d = qDate.rows[0].DateNow;
     if (d instanceof Date) {
       const year = d.getFullYear();
       const month = String(d.getMonth() + 1).padStart(2, '0');
@@ -42,30 +42,30 @@ export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloo
   }
 
   // 2. Fetch Segments List
-  const qSegmen = await pool.request().query(`select LTRIM(SUBSTRING([name], CHARINDEX('-', [name]) + 1, LEN([name]))) from segment where KodeForm='LGD' and id!='99'`);
-  const segments = qSegmen.recordset.map((r: any) => r.name);
+  const qSegmen = await pool.query(`select ltrim(substring(name, strpos(name, '-') + 1, length(name))) from segment where kodeform='LGD' and id!='99'`);
+  const segments = qSegmen.rows.map((r: any) => r.name);
 
   // Use the exact SQL script provided by the user
   const query = `
-    SELECT [CIF]
-      ,[No_Fasilitas]
-      ,[Segmen]
-      ,[Akad]
-      ,[EAD_Netto]
-      ,[NRV]
-      ,[LGD_Mentah]
-      ,[LGD_Raw]
-      ,[Floor_Limit]
-      ,[LGD_Final]
-      ,[Persen_LGD_Final]
-      ,[Status_Validasi]
-      ,[Tanggal_Laporan]
-  FROM [ReportAudit_Implementasi_LGD_Floor]
+    select cif
+      ,no_fasilitas
+      ,segmen
+      ,akad
+      ,ead_netto
+      ,nrv
+      ,lgd_mentah
+      ,lgd_raw
+      ,floor_limit
+      ,lgd_final
+      ,persen_lgd_final
+      ,status_validasi
+      ,tanggal_laporan
+  from reportaudit_implementasi_lgd_floor
   `;
 
-  const q = await pool.request().query(query);
+  const q = await pool.query(query);
 
-  const data: LgdFloorDashboardItem[] = q.recordset.map((row: any) => ({
+  const data: LgdFloorDashboardItem[] = q.rows.map((row: any) => ({
     noCif: row.CIF || "",
     noFasilitas: row.No_Fasilitas || "",
     segmen: row.Segmen || "Unknown",
@@ -91,11 +91,11 @@ export async function getThemeFromDB() {
   try {
     const pool = await getPool();
     const query = `
-      SELECT * FROM Ref_Dashboard_Theme where is_active='1'
+      select * from ref_dashboard_theme where is_active = true
     `;
-    const result = await pool.request().query(query);
-    if (result.recordset && result.recordset.length > 0) {
-      return result.recordset[0];
+    const result = await pool.query(query);
+    if (result.rows && result.rows.length > 0) {
+      return result.rows[0];
     }
   } catch (error) {
     console.error("Failed to fetch theme", error);
