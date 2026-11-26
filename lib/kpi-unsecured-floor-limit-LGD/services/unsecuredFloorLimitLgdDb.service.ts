@@ -20,7 +20,7 @@ export async function getUnsecuredFloorLimitLgdFromDB(
   tanggalFilter?: string
 ): Promise<ReportUnsecuredFloorLgdData> {
   let bankName = "PT MADANI INTELSYSDATA";
-  let tanggalPosisiData = tanggalFilter || "2026-08-31";
+  let tanggalPosisiData = tanggalFilter || "2025-12-31";
 
   let data: ReportUnsecuredFloorLgdItem[] = [];
 
@@ -28,9 +28,9 @@ export async function getUnsecuredFloorLimitLgdFromDB(
     const pool = await getPool();
     // Fetch Bank Name
     try {
-      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-        bankName = qBank.rows[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && (qBank.rows[0].KETERANGAN || qBank.rows[0].keterangan)) {
+        bankName = qBank.rows[0].KETERANGAN || qBank.rows[0].keterangan;
       }
     } catch (e) {
       console.warn("Failed to fetch bank name", e);
@@ -39,9 +39,9 @@ export async function getUnsecuredFloorLimitLgdFromDB(
     // Fetch Tanggal Data (only if not provided in URL)
     if (!tanggalFilter) {
       try {
-        const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
-        if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-          tanggalPosisiData = qDate.rows[0].DateNow;
+        const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+        if (qDate.rows.length > 0 && (qDate.rows[0].DateNow || qDate.rows[0].datenow)) {
+          tanggalPosisiData = qDate.rows[0].DateNow || qDate.rows[0].datenow;
         }
       } catch (e) {
         console.warn("Failed to fetch DateNow", e);
@@ -53,29 +53,34 @@ export async function getUnsecuredFloorLimitLgdFromDB(
 
     let queryStr = `
       select
-      c.name as segmen,
-      start_default_balance as total_ead_macet,
-      case when lgd_collateral_recovery = '0' then start_default_balance else '0' end as unsecured_ead,
-      lgdori as raw_lgd,
+      coalesce(c.name, a.segmen) as segmen,
+      a.start_default_balance as total_ead_macet,
+      case when coalesce(a.lgd_collateral_recovery, 0) = 0 then a.start_default_balance else 0 end as unsecured_ead,
+      a."LGDOri" as raw_lgd,
       b.base_lgd_unsecured as unsecured_floor,
-      lgd as final_unsecured_lgd,
-      case when lgdori <= b.base_lgd_unsecured then 'FLOOR APPLIED' else 'ACTUAL LOSS' end as status
-      from lgd_calculation a
-      left join (select segmen,avg(base_lgd_unsecured) as base_lgd_unsecured from lgd_calculation_detail group by segmen)b on a.segmen = b.segmen
-      left join (select id,ltrim(substring(name, strpos(name, '-') + 1, length(name))) as name from segment where kodeform='LGD') c on a.segmen = c.id
-      where a.tanggal_laporan = @tanggalPosisiData
+      a."LGD" as final_unsecured_lgd,
+      case when a."LGDOri" <= b.base_lgd_unsecured then 'FLOOR APPLIED' else 'ACTUAL LOSS' end as status
+      from "LGD_Calculation" a
+      left join (select segmen, avg(base_lgd_unsecured) as base_lgd_unsecured from "LGD_Calculation_Detail" group by segmen) b on a.segmen::text = b.segmen::text
+      left join (select id, ltrim(substring(name, strpos(name, '-') + 1, length(name))) as name from segment where kodeform='LGD') c on a.segmen::text = c.id::text
+      where to_char(a."Tanggal_Laporan", 'YYYY-MM-DD') = @tanggalPosisiData
     `;
+
+    if (searchQuery && searchQuery.trim() !== "") {
+      queryStr += ` and coalesce(c.name, a.segmen) ilike @searchQuery`;
+      request.input('searchQuery', `%${searchQuery.trim()}%`);
+    }
 
     const qData = await request.query(queryStr);
     if (qData.rows && qData.rows.length > 0) {
       data = qData.rows.map((row: any) => ({
         segmen: row.segmen || "",
-        totalEadMacet: Number(row.Total_EAD_Macet || 0),
-        unsecuredEad: Number(row.Unsecured_EAD || 0),
-        rawLgd: Number(row.Raw_LGD || 0),
-        unsecuredFloor: Number(row.Unsecured_Floor || 0),
-        finalUnsecuredLgd: Number(row.Final_Unsecured_LGD || 0),
-        status: row.Status || "",
+        totalEadMacet: Number(row.Total_EAD_Macet ?? row.total_ead_macet ?? 0),
+        unsecuredEad: Number(row.Unsecured_EAD ?? row.unsecured_ead ?? 0),
+        rawLgd: Number(row.Raw_LGD ?? row.raw_lgd ?? 0),
+        unsecuredFloor: Number(row.Unsecured_Floor ?? row.unsecured_floor ?? 0),
+        finalUnsecuredLgd: Number(row.Final_Unsecured_LGD ?? row.final_unsecured_lgd ?? 0),
+        status: row.Status ?? row.status ?? "",
       }));
     }
 
