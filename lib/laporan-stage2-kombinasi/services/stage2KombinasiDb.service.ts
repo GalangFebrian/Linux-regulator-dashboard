@@ -18,9 +18,9 @@ export async function getLaporanStage2KombinasiFromDB(
   let bankName = "PT BANK SYARIAH XYZ";
   try {
     const pool = await getPool();
-    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-      bankName = qBank.rows[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+      bankName = qBank.rows[0].keterangan;
     }
   } catch (error) {
     console.error("Failed to fetch bank name, using default", error);
@@ -29,15 +29,9 @@ export async function getLaporanStage2KombinasiFromDB(
   let defaultDate = new Date().toISOString().split('T')[0];
   try {
     const pool = await getPool();
-    const qDate = await pool.query(`select (date_trunc('month', datenow))::date - 1 as datenow from ref_currentdate`);
-    if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-      const d = qDate.rows[0].DateNow;
-      if (d instanceof Date) {
-        const pad = (n: number) => n.toString().padStart(2, '0');
-        defaultDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-      } else if (typeof d === 'string') {
-        defaultDate = d.split('T')[0];
-      }
+    const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+    if (qDate.rows.length > 0 && qDate.rows[0].datenow) {
+      defaultDate = String(qDate.rows[0].datenow).split('T')[0];
     }
   } catch (error) {
     console.error("Failed to fetch default date", error);
@@ -60,25 +54,26 @@ export async function getLaporanStage2KombinasiFromDB(
     const pool = await getPool();
     const query = `
       select
-      total_fasilitas,
-      fasilitas_stage2,
-      total_bucket2,
-      ratarata_pd,
-      macetpd_kurang100    
-      from report_backtesting_ckpn_laporan_stage2_underperforming_summary
-      where tanggal_laporan between @periodeStart and @periodeEnd 
+        count(*) as total_fasilitas,
+        count(*) as fasilitas_stage2,
+        count(*) as total_bucket2,
+        coalesce(avg(final_pd_rate::numeric(18,0)) * 100, 0) as ratarata_pd,
+        coalesce(sum(case when final_pd_rate::numeric(18,0) < 1 then 1 else 0 end), 0) as macetpd_kurang100,
+        tgl_proses as tanggal_laporan
+      from fact_psak413_ckpn_final_detail
+      where stage_psak = 2
+        and to_char(tgl_proses, 'YYYY-MM-DD') between $1 and $2
+      group by tgl_proses
+      order by tgl_proses desc
     `;
-    const result = await pool.request()
-      .input('periodeStart', rawPeriodeStart)
-      .input('periodeEnd', rawPeriodeEnd)
-      .query(query);
+    const result = await pool.query(query, [rawPeriodeStart, rawPeriodeEnd]);
 
     if (result.rows.length > 0) {
       const row = result.rows[0];
-      Total_Fasilitas = row.Total_Fasilitas || 0;
-      Total_Bucket2 = row.Total_Bucket2 || 0;
-      RataRata_PD = row.RataRata_PD || 0;
-      MacetPD_Kurang100 = row.MacetPD_Kurang100 || 0;
+      Total_Fasilitas = Number(row.total_fasilitas) || 0;
+      Total_Bucket2 = Number(row.total_bucket2) || 0;
+      RataRata_PD = Number(row.ratarata_pd) || 0;
+      MacetPD_Kurang100 = Number(row.macetpd_kurang100) || 0;
     }
   } catch (error) {
     console.error("Failed to fetch stage 2 diagnostik data", error);
@@ -100,28 +95,31 @@ export async function getLaporanStage2KombinasiFromDB(
       const pool = await getPool();
       const sampleQuery = `
         select
-        no_rekening,
-        dpd,
-        raw_dpd,
-        assigned_pd_rate
-        from report_backtesting_ckpn_laporan_stage2_underperforming_detail
-        where no_rekening = @NoRekening and tanggal_laporan between @periodeStart and @periodeEnd
+          a.no_rekening,
+          concat(coalesce(b.dpd, 0)::text, ' Hari') as dpd,
+          coalesce(b.dpd, 0) as raw_dpd,
+          coalesce(avg(a.final_pd_rate::numeric(18,0)) * 100, 0) as assigned_pd_rate,
+          a.tgl_proses as tanggal_laporan
+        from fact_psak413_ckpn_final_detail a
+        left join (select * from kredit where kondisi = '00') b on a.no_rekening = b.nomor_rekening
+        where a.stage_psak = 2
+          and a.no_rekening = $1
+          and to_char(a.tgl_proses, 'YYYY-MM-DD') between $2 and $3
+        group by a.no_rekening, b.dpd, a.tgl_proses
+        order by a.tgl_proses desc
+        limit 1
       `;
-      const sResult = await pool.request()
-        .input('NoRekening', noRekeningParam)
-        .input('periodeStart', rawPeriodeStart)
-        .input('periodeEnd', rawPeriodeEnd)
-        .query(sampleQuery);
+      const sResult = await pool.query(sampleQuery, [noRekeningParam, rawPeriodeStart, rawPeriodeEnd]);
 
       if (sResult.rows.length > 0) {
         const row = sResult.rows[0];
-        const rawDpd = parseInt(row.Raw_DPD || 0, 10);
-        const assignedPd = parseFloat(row.Assigned_PD_Rate || 0);
+        const rawDpd = parseInt(String(row.raw_dpd || 0), 10);
+        const assignedPd = parseFloat(String(row.assigned_pd_rate || 0));
 
         const sampleObj = {
-          noRekening: row.No_Rekening || "-",
+          noRekening: row.no_rekening || "-",
           sektorRiil: "-", // Not in query
-          hariTunggakan: row.DPD || "-",
+          hariTunggakan: row.dpd || "-",
           keputusanSubStage: rawDpd <= 90 ? "SICR_UNDERPERFORMING" : "CREDIT_IMPAIRED_DEFAULT",
           assignedPdRate: `${(assignedPd / 100).toFixed(6)} (${assignedPd.toFixed(2)}%)`,
         };

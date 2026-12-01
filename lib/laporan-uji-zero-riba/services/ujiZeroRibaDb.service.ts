@@ -11,16 +11,25 @@ export async function getLaporanUjiZeroRibaFromDB(
   let defaultDate = "2026-07-31";
   try {
     const pool = await getPool();
-    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-      bankName = qBank.rows[0].KETERANGAN;
+    try {
+      const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+        bankName = qBank.rows[0].keterangan;
+      }
+    } catch (bankErr) {
+      console.warn("Failed to fetch bank name, using default", bankErr);
     }
-    const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
-    if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-      defaultDate = qDate.rows[0].DateNow;
+
+    try {
+      const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+      if (qDate.rows.length > 0 && qDate.rows[0].datenow) {
+        defaultDate = qDate.rows[0].datenow;
+      }
+    } catch (dateErr) {
+      console.warn("Failed to fetch default date, using fallback", dateErr);
     }
   } catch (error) {
-    console.error("Failed to fetch bank name, using default", error);
+    console.error("Failed to connect pool for metadata", error);
   }
 
   const pStart = periodeStart || defaultDate;
@@ -53,29 +62,30 @@ export async function getLaporanUjiZeroRibaFromDB(
     const pool = await getPool();
     const query = `
       select
-      distinct
-      total_fasilitas
-      ,total_ead_ultimade 
-      ,gross
-      ,proyeksi1
-      ,proyeksi2
-      ,ccf_offball
-      from report_backtesting_ckpn_zeroriba_baseline_verification 
-      where tanggal_laporan between @periodeStart and @periodeEnd 
+        count(a.no_rekening) as total_fasilitas,
+        coalesce(sum(coalesce(a.total_ultimate, 0)), 0) as total_ead_ultimade,
+        coalesce(sum(coalesce(a.on_balance_ead, 0) + coalesce(b.saldomarginditangguhkan, 0) + coalesce(b.tunggakan_marginimbalan, 0) + coalesce(b.denda_keterlambatan, 0)), 0) as gross,
+        coalesce(sum(coalesce(b.saldomarginditangguhkan, 0)), 0) as proyeksi1,
+        coalesce(sum(coalesce(b.tunggakan_marginimbalan, 0)), 0) as proyeksi2,
+        coalesce(sum(coalesce(a.off_balance_ead, 0)), 0) as ccf_offball
+      from fact_ultimate_ead_cons a
+      inner join kredit b
+        on a.no_rekening = b.nomor_rekening
+       and a.tgl_proses = b.tanggal_laporan
+       and b.kondisi = '00'
+      where to_char(a.tgl_proses, 'YYYY-MM-DD') between $1 and $2
+      having count(a.no_rekening) > 0
     `;
-    const qAgregasi = await pool.request()
-      .input("periodeStart", pStart)
-      .input("periodeEnd", pEnd)
-      .query(query);
+    const qAgregasi = await pool.query(query, [pStart, pEnd]);
 
     if (qAgregasi.rows.length > 0) {
       const row = qAgregasi.rows[0];
-      const totalFasilitas = row.Total_Fasilitas || 0;
-      const totalEadUltimade = row.Total_EAD_Ultimade || 0;
-      const gross = row.Gross || 0;
-      const proyeksi1 = row.Proyeksi1 || 0;
-      const proyeksi2 = row.Proyeksi2 || 0;
-      const ccfOffBall = row.CCF_OFFBall || 0;
+      const totalFasilitas = Number(row.total_fasilitas) || 0;
+      const totalEadUltimade = Number(row.total_ead_ultimade) || 0;
+      const gross = Number(row.gross) || 0;
+      const proyeksi1 = Number(row.proyeksi1) || 0;
+      const proyeksi2 = Number(row.proyeksi2) || 0;
+      const ccfOffBall = Number(row.ccf_offball) || 0;
 
       const recalculatedHalal = gross - proyeksi1 - proyeksi2 + ccfOffBall;
 
@@ -128,29 +138,35 @@ export async function getLaporanUjiZeroRibaFromDB(
   try {
     if (noRekening) {
       const pool = await getPool();
-      let qFilter = " AND Nomor_Rekening = @noRekening ";
-      const querySampel =  `
-        select nomor_rekening
-        ,segmen
-        ,ultimate_ead
-        ,unearned
-        ,pemotongan
-         from report_backtesting_ckpn_zeroriba_baseline_verification limit 1
-        where tanggal_laporan between @periodeStart and @periodeEnd ${qFilter}
+      const querySampel = `
+        select
+          a.no_rekening as nomor_rekening,
+          c.name as segmen,
+          coalesce(a.total_ultimate, 0) as ultimate_ead,
+          coalesce(b.baki_debet, 0) + coalesce(b.saldomarginditangguhkan, 0) as unearned,
+          coalesce(b.saldomarginditangguhkan, 0) as pemotongan,
+          a.tgl_proses as tanggal_laporan
+        from fact_ultimate_ead_cons a
+        inner join kredit b
+          on a.no_rekening = b.nomor_rekening
+         and a.tgl_proses = b.tanggal_laporan
+         and b.kondisi = '00'
+        left join segment c
+          on a.segment = c.id::text
+         and c.kodeform = 'ECL'
+        where to_char(a.tgl_proses, 'YYYY-MM-DD') between $1 and $2
+          and a.no_rekening = $3
+        order by a.tgl_proses desc
+        limit 1
       `;
 
-      const reqSampel = pool.request()
-        .input("periodeStart", pStart)
-        .input("periodeEnd", pEnd)
-        .input("noRekening", noRekening);
-
-      const qSampel = await reqSampel.query(querySampel);
+      const qSampel = await pool.query(querySampel, [pStart, pEnd, noRekening]);
 
       if (qSampel.rows.length > 0) {
         const row = qSampel.rows[0];
-        const unearned = row.Unearned || 0;
-        const pemotongan = row.Pemotongan || 0;
-        const ultimateEad = row.Ultimate_EAD || 0;
+        const unearned = Number(row.unearned) || 0;
+        const pemotongan = Number(row.pemotongan) || 0;
+        const ultimateEad = Number(row.ultimate_ead) || 0;
         const hasilRekonstruksi = unearned - pemotongan;
 
         let selisih = ultimateEad - hasilRekonstruksi;
@@ -170,7 +186,7 @@ export async function getLaporanUjiZeroRibaFromDB(
         };
 
         sampelAuditData = {
-          noRekening: row.Nomor_Rekening || "-",
+          noRekening: row.nomor_rekening || "-",
           sektorRiil: row.segmen || "-",
           nilaiTerpakai: {
             ultimateEadAmount: ultimateEad,

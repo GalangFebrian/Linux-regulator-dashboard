@@ -8,8 +8,8 @@ export async function getDefaultPeriode(): Promise<string> {
       select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
        from ref_currentdate limit 1
     `);
-    if (q.rows.length > 0 && q.rows[0].DateNow) {
-      return q.rows[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].datenow) {
+      return q.rows[0].datenow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -42,8 +42,8 @@ export async function getLaporanAdjustedNrvFromDB(
     // Fetch Bank Name
     try {
       const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
-      if (qBank.rows.length > 0 && (qBank.rows[0].KETERANGAN || qBank.rows[0].keterangan)) {
-        bankName = qBank.rows[0].KETERANGAN || qBank.rows[0].keterangan;
+      if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+        bankName = qBank.rows[0].keterangan;
       }
     } catch (err) {
       console.error("Failed to fetch bank name", err);
@@ -53,13 +53,13 @@ export async function getLaporanAdjustedNrvFromDB(
     const userQuery = `
       select 
         count(*) as total_agunanbermasalah,
-        cast(coalesce(sum(a."Nilai_Agunan"), 0) as numeric(18,2)) as base_nrv,
-        cast(coalesce(sum(a."Nilai_Agunan" - a."EffectiveCollateralValue"), 0) as numeric(18,2)) as total_erosifisik,
-        cast(round(((coalesce(sum(a."Nilai_Agunan" - a."EffectiveCollateralValue"), 0) / nullif(sum(a."Nilai_Agunan"), 0)) * 100)::numeric, 2) as numeric(18,2)) as agregat,
-        cast(coalesce(sum(a."EffectiveCollateralValue"), 0) as numeric(18,2)) as final_adjusted_nrv
-      from "LGD_Collateral_Recovery" a
-      left join ms_ecl_akad_parameter b on a."Jenis_Akad" = b.akad_code
-      where to_char(a."Tanggal_Laporan", 'YYYY-MM-DD') between @periodeStart and @periodeEnd
+        cast(coalesce(sum(a.nilai_agunan), 0) as numeric(18,2)) as base_nrv,
+        cast(coalesce(sum(a.nilai_agunan - a.effectivecollateralvalue), 0) as numeric(18,2)) as total_erosifisik,
+        cast(round(((coalesce(sum(a.nilai_agunan - a.effectivecollateralvalue), 0) / nullif(sum(a.nilai_agunan), 0)) * 100)::numeric, 2) as numeric(18,2)) as agregat,
+        cast(coalesce(sum(a.effectivecollateralvalue), 0) as numeric(18,2)) as final_adjusted_nrv
+      from lgd_collateral_recovery a
+      left join ms_ecl_akad_parameter b on a.jenis_akad = b.akad_code
+      where to_char(a.tanggal_laporan, 'YYYY-MM-DD') between $1 and $2
     `;
     if (periodeEnd) {
       const dt = new Date(periodeEnd);
@@ -70,18 +70,15 @@ export async function getLaporanAdjustedNrvFromDB(
     }
 
     try {
-      const qData = await pool.request()
-        .input("periodeStart", '' /* sql.Date */, periodeStart)
-        .input("periodeEnd", '' /* sql.Date */, periodeEnd)
-        .query(userQuery);
+      const qData = await pool.query(userQuery, [periodeStart, periodeEnd]);
       if (qData.rows && qData.rows.length > 0) {
         const row = qData.rows[0];
         agregasiData = {
-          totalAgunanDiinspeksi: Number(row.total_agunanbermasalah ?? Object.values(row)[0]) || 0,
-          totalBaseNrv: Number(row.base_nrv ?? Object.values(row)[1]) || 0,
-          totalErosiFisik: Number(row.total_erosifisik ?? Object.values(row)[2]) || 0,
-          persentaseDepresiasi: Number(row.agregat ?? Object.values(row)[3]) || 0,
-          finalAdjustedNrv: Number(row.final_adjusted_nrv ?? Object.values(row)[4]) || 0,
+          totalAgunanDiinspeksi: Number(row.total_agunanbermasalah) || 0,
+          totalBaseNrv: Number(row.base_nrv) || 0,
+          totalErosiFisik: Number(row.total_erosifisik) || 0,
+          persentaseDepresiasi: Number(row.agregat) || 0,
+          finalAdjustedNrv: Number(row.final_adjusted_nrv) || 0,
         };
       }
     } catch (err) {

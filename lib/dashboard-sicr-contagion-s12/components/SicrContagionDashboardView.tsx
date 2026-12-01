@@ -266,7 +266,7 @@ export default function SicrContagionDashboardView({
             </div>
           </div>
           <div className="mt-4 text-xs text-slate-500 italic">
-            Note: 6% EAD yang sebelumnya tampak sehat di CBS harus dihitung menggunakan PD Lifetime.
+            Note: {s2ContagionRatio.toFixed(2).replace('.', ',')}% EAD yang sebelumnya tampak sehat di CBS harus dihitung menggunakan PD Lifetime.
           </div>
         </div>
 
@@ -279,13 +279,13 @@ export default function SicrContagionDashboardView({
             {maxY > 0 ? (
               <>
                 {/* Y-Axis */}
-                <div className="flex flex-col justify-between items-end pr-2 text-xs text-slate-500 relative" style={{ borderRight: '1px solid #94a3b8', width: '45px', paddingBottom: '60px' }}>
+                <div className="flex flex-col justify-between items-end pr-2 pl-6 text-xs text-slate-500 relative whitespace-nowrap" style={{ borderRight: '1px solid #94a3b8', width: '88px', paddingBottom: '60px' }}>
                   <span>{formatDynamicLabel(maxY)}</span>
                   <span>{formatDynamicLabel(maxY * 0.75)}</span>
                   <span>{formatDynamicLabel(maxY * 0.5)}</span>
                   <span>{formatDynamicLabel(maxY * 0.25)}</span>
                   <span className="mb-2 font-semibold">Rp</span>
-                  <div className="absolute top-1/2 -left-6 -translate-y-1/2 -rotate-90 whitespace-nowrap text-xs text-slate-500 font-bold tracking-widest">{maxY >= 1000 ? "Rp Triliun" : "Rp Miliar"}</div>
+                  <div className="absolute top-1/2 -left-4 -translate-y-1/2 -rotate-90 whitespace-nowrap text-xs text-slate-500 font-bold tracking-widest">{maxY >= 1000 ? "Rp Triliun" : "Rp Miliar"}</div>
                 </div>
 
                 {/* Bars Area */}
@@ -312,13 +312,13 @@ export default function SicrContagionDashboardView({
 
                     {/* S1 Final */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
-                      <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#0284c7', height: `${(wfS1Final / maxY) * 100}%`, zIndex: 10 }}></div>
+                      <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#65a30d', height: `${(wfS1Final / maxY) * 100}%`, zIndex: 10 }}></div>
                       <span style={{ position: 'absolute', bottom: `${(wfS1Final / maxY) * 100}%`, marginBottom: '8px', color: '#1e293b', fontSize: '12px', fontWeight: 'bold' }}>{formatDynamicLabel(wfS1Final)}</span>
                     </div>
 
                     {/* S2 Original */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
-                      <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#65a30d', height: `${(wfS2Original / maxY) * 100}%`, zIndex: 10 }}></div>
+                      <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#0284c7', height: `${(wfS2Original / maxY) * 100}%`, zIndex: 10 }}></div>
                       <span style={{ position: 'absolute', bottom: `${(wfS2Original / maxY) * 100}%`, marginBottom: '8px', color: '#1e293b', fontSize: '12px', fontWeight: 'bold' }}>{formatDynamicLabel(wfS2Original)}</span>
                     </div>
 
@@ -330,7 +330,7 @@ export default function SicrContagionDashboardView({
 
                     {/* S2 Final */}
                     <div style={{ width: '16.66%', position: 'relative', height: '100%', display: 'flex', justifyContent: 'center' }}>
-                      <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#65a30d', height: `${(wfS2Final / maxY) * 100}%`, zIndex: 10 }}></div>
+                      <div style={{ position: 'absolute', bottom: 0, width: '80%', backgroundColor: '#0284c7', height: `${(wfS2Final / maxY) * 100}%`, zIndex: 10 }}></div>
                       <span style={{ position: 'absolute', bottom: `${(wfS2Final / maxY) * 100}%`, marginBottom: '8px', color: '#1e293b', fontSize: '12px', fontWeight: 'bold' }}>{formatDynamicLabel(wfS2Final)}</span>
                     </div>
 

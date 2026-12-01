@@ -13,16 +13,16 @@ export async function getLaporanUjiMevSyariahFromDB(
 
   try {
     const pool = await getPool();
-    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-      bankName = qBank.rows[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+      bankName = qBank.rows[0].keterangan;
     }
 
     if (!finalPeriodeStart || !finalPeriodeEnd) {
       try {
-        const defaultDateQuery = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
-        if (defaultDateQuery.rows.length > 0 && defaultDateQuery.rows[0].DateNow) {
-          const dbDate = defaultDateQuery.rows[0].DateNow;
+        const defaultDateQuery = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+        if (defaultDateQuery.rows.length > 0 && defaultDateQuery.rows[0].datenow) {
+          const dbDate = defaultDateQuery.rows[0].datenow;
           if (!finalPeriodeStart) finalPeriodeStart = dbDate;
           if (!finalPeriodeEnd) finalPeriodeEnd = dbDate;
         }

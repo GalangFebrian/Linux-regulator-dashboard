@@ -20,51 +20,50 @@ export const getDashboardRincianRecoveryLGD = async (tanggalFilter?: string): Pr
     if (qTheme.rows.length > 0) {
       theme = qTheme.rows[0];
     }
-    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-      bankName = qBank.rows[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+      bankName = qBank.rows[0].keterangan;
     }
 
     if (!tanggalPosisiData) {
       try {
-        const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
-        if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-          tanggalPosisiData = qDate.rows[0].DateNow;
+        const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+        if (qDate.rows.length > 0 && qDate.rows[0].datenow) {
+          tanggalPosisiData = qDate.rows[0].datenow;
         }
       } catch (e) {
-        tanggalPosisiData = "2026-08-31";
+        tanggalPosisiData = "2025-12-31";
       }
     }
 
-    const request = pool.request();
-    if (tanggalPosisiData) {
-      request.input('tanggalPosisiData', tanggalPosisiData);
+    if (!tanggalPosisiData) {
+      tanggalPosisiData = "2025-12-31";
     }
 
-    const qAgg = await request.query(`
+    const qAgg = await pool.query(`
       select
-        sum(coalesce(a.startdefaultbalance,'0')) as total_stage2_ead,
-		    avg(case when a.cashrecoveryrate + a.collateralrecoveryrate > 1 then 1 else a.cashrecoveryrate + a.collateralrecoveryrate end) * 100 as average_recoveryrate,
-		    sum(coalesce(b.nominal_biaya,'0')) as direct_cost,
-        sum(coalesce(a.pv_cash_recovery,'0')) as cash_recovery,
-        sum(coalesce(b.nominal_haircut,'0')) as haircut,
-        sum(coalesce(a.pv_collateral_recovery,'0')) as net_agunan,
-        sum(coalesce(a.totalrecovery,'0')) as total_net_recovery
+        sum(coalesce(a.startdefaultbalance, 0)) as total_stage2_ead,
+        avg(case when a.cashrecoveryrate + a.collateralrecoveryrate > 1 then 1 else a.cashrecoveryrate + a.collateralrecoveryrate end) * 100 as average_recoveryrate,
+        sum(coalesce(b.nominal_biaya, 0)) as direct_cost,
+        sum(coalesce(a.pv_cash_recovery, 0)) as cash_recovery,
+        sum(coalesce(b.nominal_haircut, 0)) as haircut,
+        sum(coalesce(a.pv_collateral_recovery, 0)) as net_agunan,
+        sum(coalesce(a.totalrecovery, 0)) as total_net_recovery
       from lgd_calculation_detail a
-      left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and b.tanggal_laporan = @tanggalPosisiData
+      left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and to_char(b.tanggal_laporan, 'YYYY-MM-DD') = $1
       left join ref_jenisakad c on a.jenisakad = c.sandi
-      where a.tanggallaporan = @tanggalPosisiData
-    `);
+      where to_char(a.tanggallaporan, 'YYYY-MM-DD') = $1
+    `, [tanggalPosisiData]);
 
     if (qAgg.rows.length > 0) {
       const agg = qAgg.rows[0];
-      const tEad = agg.Total_Stage2_EAD || 0;
-      const avgRec = agg.Average_RecoveryRate || 0;
-      const dCost = agg.Direct_Cost || 0;
-      const cRec = agg.Cash_Recovery || 0;
-      const haircut = agg.Haircut || 0;
-      const netAg = agg.Net_Agunan || 0;
-      const tNetRec = agg.Total_Net_Recovery || 0;
+      const tEad = Number(agg.total_stage2_ead) || 0;
+      const avgRec = Number(agg.average_recoveryrate) || 0;
+      const dCost = Number(agg.direct_cost) || 0;
+      const cRec = Number(agg.cash_recovery) || 0;
+      const haircut = Number(agg.haircut) || 0;
+      const netAg = Number(agg.net_agunan) || 0;
+      const tNetRec = Number(agg.total_net_recovery) || 0;
 
       summaryData = {
         totalStage2Ead: tEad,
@@ -95,7 +94,7 @@ export const getDashboardRincianRecoveryLGD = async (tanggalFilter?: string): Pr
       ];
     }
 
-    const qTable = await request.query(`
+    const qTable = await pool.query(`
       select
         a.nomorrekening as no_fasilitas,
         c.keterangan as akad,
@@ -104,18 +103,18 @@ export const getDashboardRincianRecoveryLGD = async (tanggalFilter?: string): Pr
         b.net_agunan,
         a.totalrecovery as total_net_recovery
       from lgd_calculation_detail a
-      left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and b.tanggal_laporan = @tanggalPosisiData
+      left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and to_char(b.tanggal_laporan, 'YYYY-MM-DD') = $1
       left join ref_jenisakad c on a.jenisakad = c.sandi
-      where a.tanggallaporan = @tanggalPosisiData
-    `);
+      where to_char(a.tanggallaporan, 'YYYY-MM-DD') = $1
+    `, [tanggalPosisiData]);
 
     tableData = qTable.rows.map((row: any) => ({
-      noFasilitas: row.No_Fasilitas || "-",
-      akad: row.Akad || "-",
-      eadMacet: row.EAD_Macet || 0,
-      cashRecovery: row.Cash_Recovery || 0,
-      netAgunan: row.Net_Agunan || 0,
-      totalNetRecovery: row.Total_Net_Recovery || 0,
+      noFasilitas: row.no_fasilitas || "-",
+      akad: row.akad || "-",
+      eadMacet: Number(row.ead_macet) || 0,
+      cashRecovery: Number(row.cash_recovery) || 0,
+      netAgunan: Number(row.net_agunan) || 0,
+      totalNetRecovery: Number(row.total_net_recovery) || 0,
     }));
   } catch (error) {
     console.error("Error fetching data:", error);

@@ -273,13 +273,7 @@ export default function LaporanCkpnView({ initialData, initialTheme }: { initial
             </h3>
           </div> */}
 
-          {data.length === 0 ? (
-            <div className="border-t-2 border-b-2 border-[#00966C] py-8 text-center bg-white">
-              <p className="text-xs font-medium text-slate-600">Tidak ada data CKPN yang ditemukan pada periode ini.</p>
-            </div>
-          ) : (
-            <>
-              {/* Pagination Controls Top */}
+          {/* Pagination Controls Top */}
               <div className="flex items-center justify-between pb-4 bg-white">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-slate-500">Tampilkan</span>
@@ -334,12 +328,6 @@ export default function LaporanCkpnView({ initialData, initialTheme }: { initial
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">EIR</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider">Status</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">ECL Individual</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">CKPN Normal Pokok</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">CKPN WORST Pokok</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">CKPN BEST Pokok</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">CKPN Normal Bunga</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">CKPN WORST Bunga</th>
-                      <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">CKPN BEST Bunga</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">ECL Final</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">ECL Original</th>
                       <th className="px-4 py-3 border-r border-slate-200 font-bold uppercase text-xs tracking-wider text-right">ECL FinalSystem</th>
@@ -349,7 +337,16 @@ export default function LaporanCkpnView({ initialData, initialTheme }: { initial
                     </tr>
                   </thead>
                   <tbody className="bg-white">
-                    {paginatedData.map((row, idx) => (
+                    {data.length === 0 ? (
+                      <tr>
+                        <td colSpan={22} className="p-0 bg-white">
+                          <div className="sticky left-0 max-w-[calc(100vw-6rem)] py-8 px-4 text-center font-sans text-xs font-medium text-slate-600 whitespace-normal">
+                            Tidak ada data CKPN yang ditemukan pada periode ini.
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      paginatedData.map((row, idx) => (
                       <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
                         <td className="px-4 py-3 border-r border-slate-200 text-slate-800">{row.Nomor_Kontrak}</td>
                         <td className="px-4 py-3 border-r border-slate-200 text-slate-800">{row.CIF}</td>
@@ -367,12 +364,6 @@ export default function LaporanCkpnView({ initialData, initialTheme }: { initial
                         <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{Number(row.EIR).toFixed(4)}</td>
                         <td className="px-4 py-3 border-r border-slate-200 text-slate-800">{row.Status}</td>
                         <td className="px-4 py-3 border-r border-slate-200 text-right font-bold text-slate-900">{formatCurrency(row.ECL_Individual)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.CKPN_Normal_Pokok)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.CKPN_WORST_Pokok)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.CKPN_BEST_Pokok)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.CKPN_Normal_Bunga)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.CKPN_WORST_Bunga)}</td>
-                        <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.CKPN_BEST_Bunga)}</td>
                         <td className="px-4 py-3 border-r border-slate-200 text-right font-bold text-[#00966C]">{formatCurrency(row.ECL_Final)}</td>
                         <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.ECL_Original)}</td>
                         <td className="px-4 py-3 border-r border-slate-200 text-right text-slate-800">{formatCurrency(row.ECL_FinalSystem)}</td>
@@ -380,33 +371,34 @@ export default function LaporanCkpnView({ initialData, initialTheme }: { initial
                         <td className="px-4 py-3 border-r border-slate-200 text-center font-bold text-slate-800">{row.Flag_StatusData}</td>
                         <td className="px-4 py-3 text-slate-800">{row.Periode_Laporan}</td>
                       </tr>
-                    ))}
+                    ))
+                    )}
                   </tbody>
                 </table>
               </div>
 
-              {/* Pagination Controls Bottom */}
-              <div className="flex items-center justify-between py-4 bg-white px-4 border border-slate-200 rounded-b mt-[-1px]">
-                <span className="text-xs text-slate-500">Menampilkan {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} baris</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Sebelumnya
-                  </button>
-                  <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage} / {totalPages}</span>
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
-                  >
-                    Selanjutnya
-                  </button>
-                </div>
+          {/* Pagination Controls Bottom */}
+          {totalItems > 0 && (
+            <div className="flex items-center justify-between py-4 bg-white px-4 border border-slate-200 rounded-b mt-[-1px]">
+              <span className="text-xs text-slate-500">Menampilkan {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, totalItems)} dari {totalItems} baris</span>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                >
+                  Sebelumnya
+                </button>
+                <span className="px-3 py-1 text-xs font-bold text-slate-700">{currentPage} / {totalPages}</span>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1 text-xs font-bold rounded bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                >
+                  Selanjutnya
+                </button>
               </div>
-            </>
+            </div>
           )}
         </div>
 

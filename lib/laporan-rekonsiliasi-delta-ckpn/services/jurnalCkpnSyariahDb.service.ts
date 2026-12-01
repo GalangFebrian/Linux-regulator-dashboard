@@ -14,8 +14,8 @@ export async function getDefaultPeriode(): Promise<string> {
        from ref_currentdate limit 1
     `);
 
-    if (q.rows.length > 0 && q.rows[0].DateNow) {
-      return q.rows[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].datenow) {
+      return q.rows[0].datenow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -35,9 +35,9 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
   const pool = await getPool();
 
   // 0. Fetch Bank Name
-  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
-    ? qBank.rows[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].keterangan
+    ? qBank.rows[0].keterangan
     : "PT Bank Syariah";
 
   // 0.5 Fetch Valuta List
@@ -49,176 +49,193 @@ export async function getLaporanJurnalCkpnSyariahFromDB(
 
   // 0.6 Fetch Akad List
   const qAkad = await pool.query(`select keterangan from ref_jenisakad where keterangan is not null`);
-  const akadList = qAkad.rows.map((row: any) => row.KETERANGAN);
+  const akadList = qAkad.rows.map((row: any) => row.keterangan);
 
   // 0.7 Fetch Aksi List
   const qAksi = await pool.query(`select distinct rulename from gl_mapping_header where rulecode is not null`);
-  const aksiList = qAksi.rows.map((row: any) => row.RuleName);
+  const aksiList = qAksi.rows.map((row: any) => row.rulename);
 
   // 1. Fetch Ringkasan Jurnal (Query Bagian 1)
+  const params1: any[] = [periodeStart, periodeEnd];
   let query1 = `
-      select 
-      jenis_akad
-      ,aksi_akuntansi
-      ,total_delta
-      ,coa_debet
-      ,coa_kredit
-      ,periodelaporan
-      from report_jurnal_voucher_agregat
-      where periodelaporan between @periodeStart and @periodeEnd
+      select
+        c.keterangan as jenis_akad,
+        b.rulename as aksi_akuntansi,
+        a.nominal as total_delta,
+        a.akundebet as coa_debet,
+        a.akunkredit as coa_kredit,
+        a.periodelaporan as periodelaporan
+      from trx_jurnal_ckpn a
+      left join gl_mapping_header b on a.ruleid = b.ruleid
+      left join ref_jenisakad c on a.akad = c.sandi
+      where a.periodelaporan between $1 and $2
   `;
 
   if (akad !== "ALL") {
-    query1 += ` and Jenis_Akad = @akad `;
+    params1.push(akad);
+    query1 += ` and c.keterangan = $${params1.length} `;
   }
   if (aksi !== "ALL") {
-    query1 += ` and Aksi_Akuntansi = @aksi `;
+    params1.push(aksi);
+    query1 += ` and b.rulename = $${params1.length} `;
   }
-  query1 += `ORDER BY Jenis_Akad, Aksi_Akuntansi`;
-
-  const q1 = await pool.request()
-    .input('periodeStart', periodeStart)
-    .input('periodeEnd', periodeEnd)
-    .input('akad', akad)
-    .input('aksi', aksi)
-    .query(query1);
+  query1 += `order by c.keterangan, b.rulename`;
 
   let totalDeltaTopup = 0;
   let totalDeltaRilis = 0;
+  let ringkasanJurnal: JurnalVoucherAgregatItem[] = [];
 
-  const ringkasanJurnal: JurnalVoucherAgregatItem[] = q1.rows.map((row, idx) => {
-    const aksi = row.Aksi_Akuntansi || "-";
-    const delta = Number(row.Total_Delta) || 0;
+  try {
+    const q1 = await pool.query(query1, params1);
+    ringkasanJurnal = q1.rows.map((row: any, idx: number) => {
+      const aksiVal = row.aksi_akuntansi || "-";
+      const delta = Number(row.total_delta) || 0;
 
-    if (aksi.toUpperCase().includes("TOP")) {
-      totalDeltaTopup += delta;
-    } else {
-      totalDeltaRilis += delta;
-    }
+      if (aksiVal.toUpperCase().includes("TOP")) {
+        totalDeltaTopup += delta;
+      } else {
+        totalDeltaRilis += delta;
+      }
 
-    return {
-      no: idx + 1,
-      jenisAkad: row.Jenis_Akad || "N/A",
-      aksiAkuntansi: aksi,
-      totalDelta: delta,
-      coaDebet: row.COA_Debet || "",
-      coaKredit: row.COA_Kredit || "",
-      narasiJurnal: row.Narasi_Jurnal || "",
-    };
-  });
+      return {
+        no: idx + 1,
+        jenisAkad: row.jenis_akad || "N/A",
+        aksiAkuntansi: aksiVal,
+        totalDelta: delta,
+        coaDebet: row.coa_debet || "",
+        coaKredit: row.coa_kredit || "",
+        narasiJurnal: row.narasi_jurnal || "",
+      };
+    });
+  } catch (e) {
+    console.error("Failed to fetch summary from trx_jurnal_ckpn:", e);
+  }
 
   // 2. Fetch Aksi Akuntansi (Dinamis) Audit Trail (Query Bagian 2)
-  // LIMIT 500 ditambahkan untuk menghindari 'Maximum call stack size exceeded' saat merender ribuan baris di UI, namun diabaikan saat export
-  const topClause = isExport ? "" : "TOP 2000";
-  let query2 =  `
-      select  ${topClause}
-      no_fasilitas
-      ,cif
-      ,jenis_akad
-      ,stage
-      ,ead_netto
-      ,target_ecl
-      ,saldo_ckpn
-      ,delta
-      ,aksi_akuntansi as aksi_akunt
-      ,coa_debet
-      ,coa_kredit
-      ,periodelaporan
-      from report_detail_audittrail_coa
-      where periodelaporan between @periodeStart and @periodeEnd
+  const params2: any[] = [periodeStart, periodeEnd];
+  let query2 = `
+      select
+        a.no_rekening as no_fasilitas,
+        b.cif as cif,
+        c.keterangan as jenis_akad,
+        a.stage as stage,
+        coalesce(b.baki_debet, 0) as ead_netto,
+        coalesce(a.ecl, 0) as target_ecl,
+        coalesce(f.total_nominal_ckpn, 0) as saldo_ckpn,
+        (coalesce(a.ecl, 0) - coalesce(f.total_nominal_ckpn, 0)) as delta,
+        e.rulename as aksi_akunt,
+        d.akundebet as coa_debet,
+        d.akunkredit as coa_kredit,
+        a.periodelaporan as periodelaporan
+      from trx_hasil_perhitungan_ecl a
+      inner join kredit b on a.no_rekening = b.nomor_rekening
+      left join ref_jenisakad c on a.akad = c.sandi
+      left join trx_jurnal_ckpn d on b.branch_code = d.cabang and b.jenis_akad = d.akad
+      left join gl_mapping_header e on a.jenistransaksi = e.rulecode
+      left join fact_psak413_ckpn_final_detail_bulanlalu f
+        on b.nomor_rekening = f.no_rekening
+        and f.tgl_proses = (case when a.periodelaporan ~ '^\\d{4}-\\d{2}-\\d{2}$' then (date_trunc('month', a.periodelaporan::date) - interval '1 day')::date end)
+      where a.periodelaporan between $1 and $2
   `;
 
-  // Valuta tidak ada di view Report_Detail_AuditTrail_COA
   if (akad !== "ALL") {
-    query2 += ` and Jenis_Akad = @akad `;
+    params2.push(akad);
+    query2 += ` and c.keterangan = $${params2.length} `;
   }
   if (aksi !== "ALL") {
-    query2 += ` and Aksi_Akuntansi = @aksi `;
+    params2.push(aksi);
+    query2 += ` and e.rulename = $${params2.length} `;
   }
   if (search) {
-    query2 += ` and (No_Fasilitas like @search or CIF like @search) `;
+    params2.push(`%${search}%`);
+    query2 += ` and (a.no_rekening ilike $${params2.length} or b.cif ilike $${params2.length}) `;
   }
 
-  query2 += `ORDER BY Jenis_Akad, Aksi_Akuntansi`;
-
-  const q2 = await pool.request()
-    .input('valuta', valuta)
-    .input('periodeStart', periodeStart)
-    .input('periodeEnd', periodeEnd)
-    .input('akad', akad)
-    .input('aksi', aksi)
-    .input('search', `%${search}%`)
-    .query(query2);
+  query2 += `order by c.keterangan, e.rulename${isExport ? "" : " limit 2000"}`;
 
   let topupCount = 0;
   let rilisCount = 0;
+  let detailAuditTrail: DetailAuditTrailItem[] = [];
 
-  const detailAuditTrail: DetailAuditTrailItem[] = q2.rows.map((row) => {
-    const aksi = row.Aksi_Akunt || "-";
-    if (aksi.toUpperCase().includes("TOP")) topupCount++;
-    else rilisCount++;
+  try {
+    const q2 = await pool.query(query2, params2);
+    detailAuditTrail = q2.rows.map((row: any) => {
+      const aksiVal = row.aksi_akunt || "-";
+      if (aksiVal.toUpperCase().includes("TOP")) topupCount++;
+      else rilisCount++;
 
-    return {
-      noFasilitas: row.No_Fasilitas || "Unknown",
-      cif: row.CIF || "",
-      jenisAkad: row.Jenis_Akad || "N/A",
-      stage: row.Stage || "",
-      valuta: row.Valuta || "IDR",
-      eadNetto: Number(row.EAD_Netto) || 0,
-      targetEcl: Number(row.Target_ECL) || 0,
-      saldoCkpn: Number(row.Saldo_CKPN) || 0,
-      delta: Number(row.Delta) || 0,
-      aksiAkuntansi: aksi,
-      coaDebet: row.COA_Debet || "",
-      coaKredit: row.COA_Kredit || "",
-      narasiJurnal: row.Narasi_Jurnal || "",
-    };
-  });
+      return {
+        noFasilitas: row.no_fasilitas || "Unknown",
+        cif: row.cif || "",
+        jenisAkad: row.jenis_akad || "N/A",
+        stage: row.stage || "",
+        valuta: row.valuta || "IDR",
+        eadNetto: Number(row.ead_netto) || 0,
+        targetEcl: Number(row.target_ecl) || 0,
+        saldoCkpn: Number(row.saldo_ckpn) || 0,
+        delta: Number(row.delta) || 0,
+        aksiAkuntansi: aksiVal,
+        coaDebet: row.coa_debet || "",
+        coaKredit: row.coa_kredit || "",
+        narasiJurnal: row.narasi_jurnal || "",
+      };
+    });
+  } catch (e) {
+    console.error("Failed to fetch detail from trx_hasil_perhitungan_ecl:", e);
+  }
 
-  // 3. Aggregate Subtotals per Akad from DB to include all data without TOP clause
+  // 3. Aggregate Subtotals per Akad from DB to include all data without limit
+  const params3: any[] = [periodeStart, periodeEnd];
   let query3 = `
       select
-	    jenis_akad
-	    ,sum(ead_netto) as sumeadnetto
-	    ,sum(target_ecl) as sumtargetecl
-	    ,sum(saldo_ckpn) as sumsaldockpn
-	    ,sum(delta) as sumdelta
-		  ,aksi_akuntansi
-      from report_detail_audittrail_coa
-      where periodelaporan between @periodeStart and @periodeEnd
+        c.keterangan as jenis_akad,
+        sum(coalesce(b.baki_debet, 0)) as sumeadnetto,
+        sum(coalesce(a.ecl, 0)) as sumtargetecl,
+        sum(coalesce(f.total_nominal_ckpn, 0)) as sumsaldockpn,
+        sum(coalesce(a.ecl, 0) - coalesce(f.total_nominal_ckpn, 0)) as sumdelta,
+        count(*) as countfasilitas,
+        e.rulename as aksi_akuntansi
+      from trx_hasil_perhitungan_ecl a
+      inner join kredit b on a.no_rekening = b.nomor_rekening
+      left join ref_jenisakad c on a.akad = c.sandi
+      left join trx_jurnal_ckpn d on b.branch_code = d.cabang and b.jenis_akad = d.akad
+      left join gl_mapping_header e on a.jenistransaksi = e.rulecode
+      left join fact_psak413_ckpn_final_detail_bulanlalu f
+        on b.nomor_rekening = f.no_rekening
+        and f.tgl_proses = (case when a.periodelaporan ~ '^\\d{4}-\\d{2}-\\d{2}$' then (date_trunc('month', a.periodelaporan::date) - interval '1 day')::date end)
+      where a.periodelaporan between $1 and $2
   `;
 
-  // Valuta tidak ada di view Report_Detail_AuditTrail_COA
   if (akad !== "ALL") {
-    query3 += ` and Jenis_Akad = @akad `;
+    params3.push(akad);
+    query3 += ` and c.keterangan = $${params3.length} `;
   }
   if (aksi !== "ALL") {
-    query3 += ` and Aksi_Akuntansi = @aksi `;
+    params3.push(aksi);
+    query3 += ` and e.rulename = $${params3.length} `;
   }
   if (search) {
-    query3 += ` and (No_Fasilitas like @search or CIF like @search) `;
+    params3.push(`%${search}%`);
+    query3 += ` and (a.no_rekening ilike $${params3.length} or b.cif ilike $${params3.length}) `;
   }
 
-  query3 += ` GROUP BY Jenis_Akad, Aksi_Akuntansi `;
+  query3 += ` group by c.keterangan, e.rulename `;
 
-  const q3 = await pool.request()
-    .input('valuta', valuta)
-    .input('periodeStart', periodeStart)
-    .input('periodeEnd', periodeEnd)
-    .input('akad', akad)
-    .input('aksi', aksi)
-    .input('search', `%${search}%`)
-    .query(query3);
-
-  const subtotalsByAkad: SubtotalAkadItem[] = q3.rows.map((row) => ({
-    jenisAkad: row.Jenis_Akad || "N/A",
-    aksiAkuntansi: row.Aksi_Akuntansi || "-",
-    sumEadNetto: Number(row.sumEadNetto) || 0,
-    sumTargetEcl: Number(row.sumTargetEcl) || 0,
-    sumSaldoCkpn: Number(row.sumSaldoCkpn) || 0,
-    sumDelta: Number(row.sumDelta) || 0,
-    countFasilitas: Number(row.countFasilitas) || 0,
-  }));
+  let subtotalsByAkad: SubtotalAkadItem[] = [];
+  try {
+    const q3 = await pool.query(query3, params3);
+    subtotalsByAkad = q3.rows.map((row: any) => ({
+      jenisAkad: row.jenis_akad || "N/A",
+      aksiAkuntansi: row.aksi_akuntansi || "-",
+      sumEadNetto: Number(row.sumeadnetto) || 0,
+      sumTargetEcl: Number(row.sumtargetecl) || 0,
+      sumSaldoCkpn: Number(row.sumsaldockpn) || 0,
+      sumDelta: Number(row.sumdelta) || 0,
+      countFasilitas: Number(row.countfasilitas) || 0,
+    }));
+  } catch (e) {
+    console.error("Failed to fetch subtotals from trx_hasil_perhitungan_ecl:", e);
+  }
 
   // 4. Calculate Total Bank from subtotals
   const totalBank = subtotalsByAkad.reduce(

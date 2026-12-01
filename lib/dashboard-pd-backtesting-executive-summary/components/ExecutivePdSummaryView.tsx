@@ -263,6 +263,27 @@ export default function ExecutivePdSummaryView({
     }
   };
 
+  const handleBack = () => {
+    if (typeof window !== "undefined") {
+      // 1. Jika ada referrer dari origin yang sama (bukan halaman ini sendiri)
+      if (
+        document.referrer &&
+        document.referrer.startsWith(window.location.origin) &&
+        !document.referrer.includes(window.location.pathname)
+      ) {
+        window.location.href = document.referrer;
+        return;
+      }
+      // 2. Jika ada riwayat browser di tab ini
+      if (window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      // 3. Fallback dinamis mengikuti protocol, hostname, dan port aktif
+      window.location.href = `${window.location.origin}/pd-backtesting/cohort`;
+    }
+  };
+
   const handleExportExcel = async () => {
     setIsExporting(true);
     try {
@@ -942,13 +963,14 @@ export default function ExecutivePdSummaryView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href="/pd-backtesting/dashboard"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-slate-700 bg-white border border-slate-300 shadow-xs hover:bg-slate-50 transition-colors"
+              <button
+                type="button"
+                onClick={handleBack}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-slate-700 bg-white border border-slate-300 shadow-xs hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </a>
+                <span>Kembali</span>
+              </button>
 
               <button
                 type="button"

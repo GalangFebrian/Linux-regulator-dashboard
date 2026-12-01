@@ -98,6 +98,18 @@ export default function UnsecuredFloorLimitLgdView({
 
   const unsecuredFloorValue = tableData.length > 0 ? tableData[0].unsecuredFloor : 0.5;
 
+  const allLgdValues = tableData.flatMap((item) => [
+    item.rawLgd,
+    item.finalUnsecuredLgd,
+  ]);
+  const maxLgdVal = Math.max(unsecuredFloorValue, ...allLgdValues, 0);
+  const minLgdVal = Math.min(...allLgdValues, 0);
+  const lgdYMax = Math.min(1, Math.max(0.5, Math.ceil((maxLgdVal + 0.1) * 10) / 10));
+  const lgdYMin =
+    minLgdVal < 0
+      ? Math.min(-0.15, Math.floor((minLgdVal - 0.1) * 20) / 20)
+      : 0;
+
   return (
     <div className="w-full min-h-screen bg-[#e8ecef] p-4 font-sans text-slate-800">
       <div className="w-full bg-[#e8ecef] space-y-4">
@@ -186,16 +198,17 @@ export default function UnsecuredFloorLimitLgdView({
             <div className="bg-[#1f4e5a] text-white text-center py-2 rounded-sm font-bold text-sm mb-4">
               PERBANDINGAN RAW LGD VS FINAL UNSECURED LGD (DENGAN FLOOR)
             </div>
-            <div className="h-[280px] w-full">
+            <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                <BarChart data={chartData} margin={{ top: 28, right: 30, left: 20, bottom: 12 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="segmen" tick={{ fontSize: 12, fill: '#334155' }} axisLine={false} tickLine={false} />
-                  <YAxis hide domain={[0, 1]} />
+                  <XAxis dataKey="segmen" tick={{ fontSize: 12, fill: '#334155' }} tickMargin={10} axisLine={false} tickLine={false} />
+                  <YAxis hide domain={[lgdYMin, lgdYMax]} />
                   <Tooltip formatter={(value: any, name: any) => name === 'floorLine' ? formatPercentRound(value) : formatPercentRound(value)} cursor={{ fill: 'transparent' }} />
-                  <Legend iconType="square" wrapperStyle={{ fontSize: '12px' }} />
+                  <Legend iconType="square" wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                  {lgdYMin < 0 && <ReferenceLine y={0} stroke="#cbd5e1" />}
                   <ReferenceLine y={unsecuredFloorValue} stroke="#ef4444" strokeDasharray="3 3">
-                    <Label value={`Unsecured Floor: ${formatPercent(unsecuredFloorValue)}`} position="insideTopRight" fill="#ef4444" fontSize={11} fontWeight="bold" />
+                    <Label value={`Unsecured Floor: ${formatPercent(unsecuredFloorValue)}`} position="insideBottomRight" offset={6} fill="#ef4444" fontSize={11} fontWeight="bold" />
                   </ReferenceLine>
                   <Bar dataKey="Raw LGD (Unsecured)" fill="#6ee7b7" minPointSize={1}>
                     <LabelList dataKey="Raw LGD (Unsecured)" position="top" formatter={(v: any) => formatPercentRound(v)} fill="#334155" fontSize={11} fontWeight="bold" />

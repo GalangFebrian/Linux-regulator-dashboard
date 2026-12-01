@@ -15,12 +15,6 @@ export interface ReportCkpnItem {
   EIR: number;
   Status: string;
   ECL_Individual: number;
-  CKPN_Normal_Pokok: number;
-  CKPN_WORST_Pokok: number;
-  CKPN_BEST_Pokok: number;
-  CKPN_Normal_Bunga: number;
-  CKPN_WORST_Bunga: number;
-  CKPN_BEST_Bunga: number;
   ECL_Final: number;
   ECL_Original: number;
   ECL_FinalSystem: number;

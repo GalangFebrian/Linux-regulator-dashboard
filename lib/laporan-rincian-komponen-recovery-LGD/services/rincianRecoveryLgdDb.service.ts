@@ -36,9 +36,9 @@ export async function getRincianRecoveryLgdFromDB(
     const pool = await getPool();
     // Fetch Bank Name
     try {
-      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-        bankName = qBank.rows[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+        bankName = qBank.rows[0].keterangan;
       }
     } catch (e) {
       console.warn("Failed to fetch bank name", e);
@@ -46,9 +46,9 @@ export async function getRincianRecoveryLgdFromDB(
 
     // Fetch Tanggal Data
     try {
-      const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
-      if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-        tanggalPosisiData = qDate.rows[0].DateNow;
+      const qDate = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+      if (qDate.rows.length > 0 && qDate.rows[0].datenow) {
+        tanggalPosisiData = qDate.rows[0].datenow;
       }
     } catch (e) {
       console.warn("Failed to fetch DateNow", e);
@@ -56,63 +56,61 @@ export async function getRincianRecoveryLgdFromDB(
 
     // Fetch Filter Akad
     try {
-      const qAkad = await pool.query(`select sandi,keterangan from ref_jenisakad`);
+      const qAkad = await pool.query(`select sandi, keterangan from ref_jenisakad`);
       if (qAkad.rows.length > 0) {
         filterOptions.akad = qAkad.rows.map((row: any) => ({
-          sandi: row.SANDI,
-          keterangan: row.KETERANGAN
+          sandi: row.sandi,
+          keterangan: row.keterangan
         }));
       }
     } catch (e) {
-      console.warn("Failed to fetch Ref_JenisAkad", e);
+      console.warn("Failed to fetch ref_jenisakad", e);
     }
 
     // Fetch Data
     try {
+      const params: any[] = [tanggalPosisiData];
       let queryStr = `
         select
           a.nomorrekening as no_fasilitas,
           c.keterangan as akad,
           a.startdefaultbalance as ead_macet,
           a.pv_cash_recovery as cash_recovery,
-          coalesce(b.nilai_agunan,0) as collateral,
-          coalesce(b.haircut,0) as haircut,
-          coalesce(b.direct_cost,0) as direct_cost,
-          coalesce(b.net_agunan,0) as net_agunan,
-          coalesce(a.totalrecovery,0) as total_net_recovery
+          coalesce(b.nilai_agunan, 0) as collateral,
+          coalesce(b.haircut, 0) as haircut,
+          coalesce(b.direct_cost, 0) as direct_cost,
+          coalesce(b.net_agunan, 0) as net_agunan,
+          coalesce(a.totalrecovery, 0) as total_net_recovery
         from lgd_calculation_detail a
-        left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and b.tanggal_laporan = @tanggalPosisiData
+        left join lgd_collateral_recovery b on a.nomorrekening = b.nomor_rekening and to_char(b.tanggal_laporan, 'YYYY-MM-DD') = $1
         left join ref_jenisakad c on a.jenisakad = c.sandi
-        where a.tanggallaporan = @tanggalPosisiData
+        where to_char(a.tanggallaporan, 'YYYY-MM-DD') = $1
       `;
 
-      const request = pool.request();
-      request.input('tanggalPosisiData', tanggalPosisiData);
-
       if (akad && akad !== "ALL") {
-        queryStr += ` and a.jenisAkad = @akad`;
-        request.input('akad', akad);
+        params.push(akad);
+        queryStr += ` and a.jenisakad = $${params.length}`;
       }
 
       if (searchQuery) {
-        queryStr += ` and (a.nomorRekening LIKE @searchQuery)`;
-        request.input('searchQuery', `%${searchQuery}%`);
+        params.push(`%${searchQuery}%`);
+        queryStr += ` and a.nomorrekening ilike $${params.length}`;
       }
 
-      queryStr += ` order by a.nomorRekening`;
+      queryStr += ` order by a.nomorrekening`;
 
-      const qData = await request.query(queryStr);
+      const qData = await pool.query(queryStr, params);
       if (qData.rows && qData.rows.length > 0) {
         data = qData.rows.map((row: any) => ({
-          noFasilitas: row.No_Fasilitas || "",
-          akad: row.Akad || "",
-          eadMacet: row.EAD_Macet || 0,
-          cashRecovery: row.Cash_Recovery || 0,
-          collateral: row.Collateral || 0,
-          haircut: row.Haircut || 0,
-          directCost: row.Direct_Cost || 0,
-          netAgunan: row.Net_Agunan || 0,
-          totalNetRecovery: row.Total_Net_Recovery || 0
+          noFasilitas: row.no_fasilitas || "",
+          akad: row.akad || "",
+          eadMacet: Number(row.ead_macet) || 0,
+          cashRecovery: Number(row.cash_recovery) || 0,
+          collateral: Number(row.collateral) || 0,
+          haircut: Number(row.haircut) || 0,
+          directCost: Number(row.direct_cost) || 0,
+          netAgunan: Number(row.net_agunan) || 0,
+          totalNetRecovery: Number(row.total_net_recovery) || 0
         }));
       }
     } catch (e) {

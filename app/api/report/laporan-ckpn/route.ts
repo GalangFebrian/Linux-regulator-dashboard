@@ -58,8 +58,7 @@ export async function GET(request: NextRequest) {
       "Nomor Kontrak", "CIF", "Nama Debitur", "Kode Cabang", "Segment",
       "DPD", "Bucket", "Stage", "Jenis Valuta", "Plafond", "Outstanding",
       "Nilai Dlm Mata Uang Asal", "Nilai Agunan", "EIR", "Status",
-      "ECL Individual", "CKPN Normal Pokok", "CKPN WORST Pokok", "CKPN BEST Pokok",
-      "CKPN Normal Bunga", "CKPN WORST Bunga", "CKPN BEST Bunga", "ECL Final",
+      "ECL Individual", "ECL Final",
       "ECL Original", "ECL FinalSystem", "Approve", "Flag StatusData", "Periode Laporan"
     ];
     
@@ -67,8 +66,7 @@ export async function GET(request: NextRequest) {
       "Nomor_Kontrak", "CIF", "Nama_Debitur", "Kode_Cabang", "Segment",
       "DPD", "Bucket", "Stage", "Jenis_Valuta", "Plafond", "Outstanding",
       "Nilai_DalamMata_UangAsal", "Nilai_Agunan", "EIR", "Status",
-      "ECL_Individual", "CKPN_Normal_Pokok", "CKPN_WORST_Pokok", "CKPN_BEST_Pokok",
-      "CKPN_Normal_Bunga", "CKPN_WORST_Bunga", "CKPN_BEST_Bunga", "ECL_Final",
+      "ECL_Individual", "ECL_Final",
       "ECL_Original", "ECL_FinalSystem", "Approve", "Flag_StatusData", "Periode_Laporan"
     ];
 

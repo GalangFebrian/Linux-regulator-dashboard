@@ -7,26 +7,31 @@ export async function getLaporanBiayaRestorasiUjrahFromDB(
 ): Promise<ReportBiayaRestorasiUjrahData> {
   const pool = await getPool();
 
-  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
-    ? qBank.rows[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].keterangan
+    ? qBank.rows[0].keterangan
     : "PT BANK SYARIAH XYZ";
 
   let start = periodeStart;
   let end = periodeEnd;
 
   if (!start || !end) {
-    const qDefault = await pool.query(`
-      select max(b.tanggal_laporan) as maxdate 
-      from tr_lgd_asset_inspection_trigger a
-      left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
-    `);
+    try {
+      const qDefault = await pool.query(`
+        select to_char(max(b.tanggal_laporan), 'YYYY-MM-DD') as maxdate 
+        from tr_lgd_asset_inspection_trigger a
+        left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
+      `);
 
-    if (qDefault.rows.length > 0 && qDefault.rows[0].maxDate) {
-      const dbMaxDate = new Date(qDefault.rows[0].maxDate);
-      start = dbMaxDate.toISOString().split("T")[0];
-      end = start;
-    } else {
+      if (qDefault.rows.length > 0 && qDefault.rows[0].maxdate) {
+        start = String(qDefault.rows[0].maxdate);
+        end = start;
+      } else {
+        start = "2026-07-31";
+        end = "2026-07-31";
+      }
+    } catch (e) {
+      console.error("Failed to fetch default date for biaya restorasi ujrah:", e);
       start = "2026-07-31";
       end = "2026-07-31";
     }
@@ -34,42 +39,44 @@ export async function getLaporanBiayaRestorasiUjrahFromDB(
 
   const userQuery = `
     select status_kelayakanperbaikan, count(kode_registeragunan) as jml_aset
-    ,sum(estimasi_material) estimasi_material
-    ,sum(estimasi_ujrahjasa) estimasi_ujrahjasa
-    ,sum(estimasi_material+estimasi_ujrahjasa) total_potongan
+    ,sum(estimasi_material) as estimasi_material
+    ,sum(estimasi_ujrahjasa) as estimasi_ujrahjasa
+    ,sum(estimasi_material + estimasi_ujrahjasa) as total_potongan
     from (
       select 
       kode_registeragunan
-      ,nominal_biaya  as estimasi_ujrahjasa
+      ,nominal_biaya as estimasi_ujrahjasa
       ,0 as estimasi_material -- konfirmasi
       ,case 
            when nilai_agunan <= 0 then 1.0000 
-           else round((nominal_biaya) / nilai_agunan, 4) 
+           else round((nominal_biaya / nullif(nilai_agunan, 0))::numeric, 4) 
       end as repair_to_nrv_ratio
       ,case 
-              when (case  when nilai_agunan <= 0 then 1.0000  else round((nominal_biaya) / nilai_agunan, 4)  end) <= 0.4000 then 'Layak Reparasi'
+              when (case when nilai_agunan <= 0 then 1.0000 else round((nominal_biaya / nullif(nilai_agunan, 0))::numeric, 4) end) <= 0.4000 then 'Layak Reparasi'
               else 'Tidak Layak'
           end as status_kelayakanperbaikan
       ,b.tanggal_laporan
       from tr_lgd_asset_inspection_trigger a
       left join source_lgd_collateral_recovery b on a.no_rekening = b.nomor_rekening and a.no_agunan = b.kode_registeragunan
-      where b.tanggal_laporan between @periodeStart and @periodeEnd
-    )z group by status_kelayakanperbaikan
+      where to_char(b.tanggal_laporan, 'YYYY-MM-DD') between $1 and $2
+    ) z group by status_kelayakanperbaikan
   `;
 
-  const qData = await pool.request()
-    .input("periodeStart", '' /* sql.VarChar */, start)
-    .input("periodeEnd", '' /* sql.VarChar */, end)
-    .query(userQuery);
+  let kelayakanData: any[] = [];
+  try {
+    const qData = await pool.query(userQuery, [start, end]);
 
-  const kelayakanData = qData.rows.map(row => ({
-    statusKelayakan: row.Status_KelayakanPerbaikan || "-",
-    jmlAset: row.Jml_Aset || 0,
-    estimasiMaterial: row.Estimasi_Material || 0,
-    estimasiUjrah: row.Estimasi_UjrahJasa || 0,
-    totalPotonganNrv: row.Total_Potongan || 0,
-    isScrap: (row.Status_KelayakanPerbaikan || "").toLowerCase().includes("tidak layak")
-  }));
+    kelayakanData = qData.rows.map((row: any) => ({
+      statusKelayakan: row.status_kelayakanperbaikan || "-",
+      jmlAset: Number(row.jml_aset) || 0,
+      estimasiMaterial: Number(row.estimasi_material) || 0,
+      estimasiUjrah: Number(row.estimasi_ujrahjasa) || 0,
+      totalPotonganNrv: Number(row.total_potongan) || 0,
+      isScrap: (row.status_kelayakanperbaikan || "").toLowerCase().includes("tidak layak")
+    }));
+  } catch (e) {
+    console.error("Failed to fetch biaya restorasi ujrah data:", e);
+  }
 
   return {
     meta: {

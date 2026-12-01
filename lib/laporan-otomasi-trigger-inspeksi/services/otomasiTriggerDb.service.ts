@@ -8,8 +8,8 @@ export async function getDefaultPeriode(): Promise<string> {
       select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
        from ref_currentdate limit 1
     `);
-    if (q.rows.length > 0 && q.rows[0].DateNow) {
-      return q.rows[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].datenow) {
+      return q.rows[0].datenow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -27,42 +27,40 @@ export async function getLaporanOtomasiTriggerFromDB(
   const start = periodeStart || defaultPeriode;
   const end = periodeEnd || defaultPeriode;
 
-  // Fetch Bank Name from Ref_NamaBank
-  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
-    ? qBank.rows[0].KETERANGAN
+  // Fetch Bank Name from ref_namabank
+  const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].keterangan
+    ? qBank.rows[0].keterangan
     : "PT BANK SYARIAH XYZ";
 
   const userQuery = `
-    ;with detail as (
+    with detail as (
     select 
     a.tanggal_laporan as tanggal_posisidata
     ,a.jenis_akad
     ,count(b.no_rekening) as jumlah_tiketbaru
     ,b.inspection_status as status_penugasan
-    , sla_deadline as target_sla
+    ,sla_deadline as target_sla
     from kredit a
     left join tr_lgd_asset_inspection_trigger b on a.nomor_rekening = b.no_rekening
-    ,ref_currentdate    
     where a.dpd > 90
-    group by tanggal_laporan, a.jenis_akad,inspection_status,sla_deadline
-    
+    group by a.tanggal_laporan, a.jenis_akad, b.inspection_status, sla_deadline
     )
     
-    select rek.total_rekeningnpf,tk.total_tiket
-    , dateadd(day,1,datenow) as batas_awal -- 1 hari setelah tgl cetak
-    , dateadd(day,8,datenow) as batas_akhir -- 7 hari setelah tgl cetak
-    ,stuff(akad.keterangan,1,6,'') as akad
-    ,jumlah_tiketbaru
-    ,status_penugasan
-    ,target_sla
-    ,tanggal_posisidata
+    select rek.total_rekeningnpf, tk.total_tiket
+    , (rc.datenow + interval '1 day')::date as batas_awal
+    , (rc.datenow + interval '8 days')::date as batas_akhir
+    , substring(akad.keterangan from 7) as akad
+    , jumlah_tiketbaru
+    , status_penugasan
+    , target_sla
+    , to_char(a.tanggal_posisidata, 'YYYY-MM-DD') as tanggal_posisidata
     from detail a
-    left join (select count(nomor_rekening) as total_rekeningnpf from kredit where dpd > 90 and tanggal_laporan between @periodeStart and @periodeEnd) rek on 1=1
-    left join (select sum(jumlah_tiketbaru) as total_tiket from detail) tk on 1=1
+    left join (select count(nomor_rekening) as total_rekeningnpf from kredit where dpd > 90 and to_char(tanggal_laporan, 'YYYY-MM-DD') between $1 and $2) rek on true
+    left join (select sum(jumlah_tiketbaru) as total_tiket from detail) tk on true
     left join ref_jenisakad akad on a.jenis_akad = akad.sandi
-    ,ref_currentdate
-    where a.tanggal_posisidata between @periodeStart and @periodeEnd
+    cross join (select datenow from ref_currentdate limit 1) rc
+    where to_char(a.tanggal_posisidata, 'YYYY-MM-DD') between $1 and $2
   `;
 
   let meta = {
@@ -79,27 +77,24 @@ export async function getLaporanOtomasiTriggerFromDB(
   };
   let data: any[] = [];
 
-  const formatDateId = (dateObj: Date | null | undefined) => {
-    if (!dateObj || isNaN(new Date(dateObj).getTime())) return "";
-    const dt = new Date(dateObj);
+  const formatDateId = (dateVal: string | Date | null | undefined) => {
+    if (!dateVal || isNaN(new Date(dateVal).getTime())) return "";
+    const dt = new Date(dateVal);
     const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
     const d = dt.getDate().toString().padStart(2, '0');
     return `${d} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
   };
 
   try {
-    const qData = await pool.request()
-      .input("periodeStart", '' /* sql.Date */, new Date(start))
-      .input("periodeEnd", '' /* sql.Date */, new Date(end))
-      .query(userQuery);
+    const qData = await pool.query(userQuery, [start, end]);
 
     if (qData.rows && qData.rows.length > 0) {
       const firstRow = qData.rows[0];
 
-      meta.totalRekeningNpf = firstRow.total_rekeningNPF || 0;
-      meta.totalTiketOts = firstRow.Total_Tiket || 0;
+      meta.totalRekeningNpf = Number(firstRow.total_rekeningnpf) || 0;
+      meta.totalTiketOts = Number(firstRow.total_tiket) || 0;
 
-      const tglPosisi = formatDateId(firstRow.Tanggal_PosisiData);
+      const tglPosisi = formatDateId(firstRow.tanggal_posisidata);
       if (tglPosisi) meta.tanggalPosisiData = tglPosisi;
 
       const endDateObj = new Date(end);
@@ -112,11 +107,11 @@ export async function getLaporanOtomasiTriggerFromDB(
         meta.batasWaktuSla = `${batasAwalStr} s.d ${batasAkhirStr}`;
       }
 
-      data = qData.rows.map(row => ({
-        jenisAkad: row.Akad || "-",
-        jumlahTiketBaru: Number(row.Jumlah_TiketBaru) || 0,
-        statusPenugasan: row.Status_Penugasan || "-",
-        targetSla: row.target_SLA instanceof Date ? formatDateId(row.target_SLA) : (row.target_SLA != null ? String(row.target_SLA) : "-"),
+      data = qData.rows.map((row: any) => ({
+        jenisAkad: row.akad || "-",
+        jumlahTiketBaru: Number(row.jumlah_tiketbaru) || 0,
+        statusPenugasan: row.status_penugasan || "-",
+        targetSla: row.target_sla instanceof Date ? formatDateId(row.target_sla) : (row.target_sla != null ? String(row.target_sla) : "-"),
       }));
     }
   } catch (error) {

@@ -11,71 +11,77 @@ export async function getLaporanLgdFloorValidationFromDB(
   const pool = await getPool();
 
   // 0. Fetch Bank Name
-  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
-    ? qBank.rows[0].KETERANGAN
+  const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].keterangan
+    ? qBank.rows[0].keterangan
     : "PT Bank Syariah XYZ";
 
   // 1. Fetch Lists for dropdowns
-  const qAkad = await pool.query(`select keterangan from ref_jenisakad`);
-  const akadList = qAkad.rows.map((r: any) => r.KETERANGAN);
+  const qAkad = await pool.query(`select keterangan from ref_jenisakad where keterangan is not null order by sandi asc`);
+  const akadList = qAkad.rows.map((r: any) => r.keterangan);
 
   // 2. Format Period string for meta
   let snapshotDate = `${periodeStart} s/d ${periodeEnd}`;
 
+  const params: any[] = [periodeStart, periodeEnd];
   let query = `
-    select 
-cif
-      ,no_fasilitas
-      ,akad
-      ,stage
-      ,ead_netto
-      ,nrv
-      ,lgd_raw
-      ,floor_limit
-      ,persen_lgd_final
-      ,status_validasi
-      ,tanggal_laporan
-  from reportaudit_implementasi_lgd_floor
-  where tanggal_laporan between @periodeStart and @periodeEnd
+    select
+      a.cifno as cif,
+      a.nomorrekening as no_fasilitas,
+      ltrim(substring(b.name, strpos(b.name, '-') + 1, length(b.name))) as segmen,
+      c.keterangan as akad,
+      '2' as stage,
+      a.startdefaultbalance as ead_netto,
+      a.totalrecovery as nrv,
+      coalesce(a.startdefaultbalance, 0) - coalesce(a.totalrecovery, 0) as lgd_mentah,
+      a.lgdrate as lgd_raw,
+      a.base_lgd_unsecured as floor_limit,
+      a.lgdfinalrate as persen_lgd_final,
+      case when a.lgdrate < a.base_lgd_unsecured then 'FLOORED' else 'PASS' end as status_validasi,
+      to_char(a.tanggallaporan, 'YYYY-MM-DD') as tanggal_laporan
+    from lgd_calculation_detail a
+    left join segment b on a.segmen::text = b.id::text and b.kodeform = 'LGD'
+    left join ref_jenisakad c on a.jenisakad = c.sandi
+    where to_char(a.tanggallaporan, 'YYYY-MM-DD') between $1 and $2
   `;
 
   if (akad !== "ALL") {
-    query += ` and Akad = @akad `;
+    params.push(akad);
+    query += ` and c.keterangan = $${params.length} `;
   }
   if (searchQuery) {
-    query += ` and (CIF LIKE '%' + @searchQuery + '%' OR No_Fasilitas LIKE '%' + @searchQuery + '%') `;
+    params.push(`%${searchQuery}%`);
+    query += ` and (a.cifno ilike $${params.length} or a.nomorrekening ilike $${params.length}) `;
   }
   if (statusValidasi !== "ALL") {
-    query += ` and Status_Validasi = @statusValidasi `;
+    params.push(statusValidasi.toUpperCase());
+    query += ` and (case when a.lgdrate < a.base_lgd_unsecured then 'FLOORED' else 'PASS' end) = $${params.length} `;
   }
 
-  // Adding ORDER BY just to be consistent
-  query += ` ORDER BY Akad ASC `;
+  query += ` order by c.keterangan asc, a.nomorrekening asc `;
 
-  const q = await pool.request()
-    .input('periodeStart', periodeStart)
-    .input('periodeEnd', periodeEnd)
-    .input('akad', akad)
-    .input('searchQuery', searchQuery)
-    .input('statusValidasi', statusValidasi)
-    .query(query);
+  let data: LgdFloorValidationItem[] = [];
+  try {
+    const q = await pool.query(query, params);
 
-  const data: LgdFloorValidationItem[] = q.rows.map((row: any) => ({
-    noCif: row.CIF || "",
-    noFasilitas: row.No_Fasilitas || "",
-    akad: row.Akad || "",
-    stage: row.Stage || "",
-    segmen: row.Akad || "",
-    eadNetto: Number(row.EAD_Netto) || 0,
-    nrv: Number(row.NRV) || 0,
-    lgdMentah: Number(row.NRV) || 0,
-    lgdRaw: Number(row.LGD_Raw) || 0,
-    floorLimit: Number(row.Floor_Limit) || 0,
-    lgdFinal: Number(row.Persen_LGD_Final) || 0,
-    persenLgdFinal: Number(row.Persen_LGD_Final) || 0,
-    statusValidasi: row.Status_Validasi || "",
-  }));
+    data = q.rows.map((row: any) => ({
+      noCif: row.cif || "",
+      noFasilitas: row.no_fasilitas || "",
+      akad: row.akad || "",
+      stage: row.stage || "2",
+      segmen: row.segmen || "",
+      eadNetto: Number(row.ead_netto) || 0,
+      nrv: Number(row.nrv) || 0,
+      lgdMentah: Number(row.lgd_mentah) || 0,
+      lgdRaw: Number(row.lgd_raw) || 0,
+      floorLimit: Number(row.floor_limit) || 0,
+      lgdFinal: Number(row.persen_lgd_final) || 0,
+      persenLgdFinal: Number(row.persen_lgd_final) || 0,
+      statusValidasi: String(row.status_validasi || "").toUpperCase(),
+    }));
+  } catch (e) {
+    console.error("Failed to fetch laporan-lgd-floor-validation data:", e);
+  }
 
   return {
     meta: {

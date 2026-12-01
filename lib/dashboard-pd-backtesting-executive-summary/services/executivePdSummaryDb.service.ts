@@ -111,18 +111,17 @@ async function hasHosmerLemeshowSourceForMode(
   targetDate: string,
   dfMode: DfMode
 ): Promise<boolean> {
-  const result = await pool
-    .request()
-    .input("CutoffDate", targetDate)
-    .input("DfMode", dfMode)
-    .query(`
+  const result = await pool.query(
+    `
       SELECT 1 AS existsflag
       FROM fact_pd_backtest_hosmer_lemeshow
-      WHERE CAST(tgl_validasi AS DATE) = CAST(@CutoffDate AS DATE)
+      WHERE tgl_validasi = CAST($1 AS DATE)
         AND segmen_produk = 'ALL_PORTFOLIO'
-        AND df_mode = @DfMode
+        AND df_mode = $2
       LIMIT 1
-    `);
+    `,
+    [targetDate, dfMode]
+  );
   return Boolean(result.rows && result.rows.length > 0);
 }
 
@@ -144,23 +143,17 @@ export async function refreshExecutivePdSummarySnapshot(
   }
 
   try {
-    await pool
-      .request()
-      .input("TargetDate", targetDate)
-      .input("DfMode", dfMode)
-      .query(
-        `CALL sp_refresh_exec_pd_calibration_summary(CAST(@TargetDate AS DATE), CAST(@DfMode AS VARCHAR))`
-      );
+    await pool.query(
+      `SELECT sp_refresh_exec_pd_calibration_summary(CAST($1 AS DATE), CAST($2 AS VARCHAR))`,
+      [targetDate, dfMode]
+    );
   } catch (err: unknown) {
-    // Fallback if migrated as a PostgreSQL FUNCTION instead of PROCEDURE (42809 = wrong_object_type)
+    // Fallback if recreated as a PostgreSQL PROCEDURE instead of FUNCTION (42809 = wrong_object_type)
     if ((err as { code?: string })?.code === "42809") {
-      await pool
-        .request()
-        .input("TargetDate", targetDate)
-        .input("DfMode", dfMode)
-        .query(
-          `SELECT sp_refresh_exec_pd_calibration_summary(CAST(@TargetDate AS DATE), CAST(@DfMode AS VARCHAR))`
-        );
+      await pool.query(
+        `CALL sp_refresh_exec_pd_calibration_summary(CAST($1 AS DATE), CAST($2 AS VARCHAR))`,
+        [targetDate, dfMode]
+      );
     } else {
       throw err;
     }
@@ -174,11 +167,8 @@ async function querySummaryRow(
   targetDate: string,
   dfMode: DfMode
 ): Promise<SqlSummaryMartRow | null> {
-  const result = await pool
-    .request()
-    .input("CutoffDate", targetDate)
-    .input("DfMode", dfMode)
-    .query(`
+  const result = await pool.query(
+    `
       SELECT
           TO_CHAR(tgl_validasi, 'YYYY-MM-DD') AS tgl_validasi,
           TO_CHAR(tgl_cohort_awal, 'YYYY-MM-DD') AS tgl_cohort_awal,
@@ -202,9 +192,11 @@ async function querySummaryRow(
           auto_action_recommendation,
           TO_CHAR(generated_at, 'YYYY-MM-DD HH24:MI:SS') AS generated_at
       FROM dm_exec_pd_calibration_summary
-      WHERE CAST(tgl_validasi AS DATE) = CAST(@CutoffDate AS DATE)
-        AND df_mode = @DfMode
-    `);
+      WHERE tgl_validasi = CAST($1 AS DATE)
+        AND df_mode = $2
+    `,
+    [targetDate, dfMode]
+  );
 
   if (result.rows && result.rows.length > 0) {
     return result.rows[0] as SqlSummaryMartRow;
@@ -250,11 +242,9 @@ export async function getExecutivePdSummaryData(
       if (
         qBank.rows &&
         qBank.rows.length > 0 &&
-        (qBank.rows[0].KETERANGAN ?? qBank.rows[0].keterangan)
+        qBank.rows[0].keterangan
       ) {
-        bankName = String(
-          qBank.rows[0].KETERANGAN ?? qBank.rows[0].keterangan
-        );
+        bankName = String(qBank.rows[0].keterangan);
       }
     } catch (e) {
       console.warn("Failed to fetch bank name", e);
@@ -263,41 +253,37 @@ export async function getExecutivePdSummaryData(
     // 3. Tanggal Uji / Periode Data (ambil tanggal terbaru dari data; fallback hari ini)
     if (!tanggalPosisiData) {
       try {
-        const qDateMart = await pool
-          .request()
-          .input("DfMode", dfMode)
-          .query(`
+        const qDateMart = await pool.query(
+          `
             SELECT TO_CHAR(MAX(tgl_validasi), 'YYYY-MM-DD') AS maxdate
             FROM dm_exec_pd_calibration_summary
-            WHERE df_mode = @DfMode
+            WHERE df_mode = $1
               AND (hl_status_global IN ('PASSED', 'FAILED') OR hl_p_value_global IS NOT NULL)
-          `);
+          `,
+          [dfMode]
+        );
         if (
           qDateMart.rows &&
           qDateMart.rows.length > 0 &&
-          (qDateMart.rows[0].MaxDate ?? qDateMart.rows[0].maxdate)
+          qDateMart.rows[0].maxdate
         ) {
-          tanggalPosisiData = String(
-            qDateMart.rows[0].MaxDate ?? qDateMart.rows[0].maxdate
-          );
+          tanggalPosisiData = String(qDateMart.rows[0].maxdate);
         } else {
-          const qDateFact = await pool
-            .request()
-            .input("DfMode", dfMode)
-            .query(`
+          const qDateFact = await pool.query(
+            `
               SELECT TO_CHAR(MAX(tgl_validasi), 'YYYY-MM-DD') AS maxdate
               FROM fact_pd_backtest_hosmer_lemeshow
               WHERE segmen_produk = 'ALL_PORTFOLIO'
-                AND df_mode = @DfMode
-            `);
+                AND df_mode = $1
+            `,
+            [dfMode]
+          );
           if (
             qDateFact.rows &&
             qDateFact.rows.length > 0 &&
-            (qDateFact.rows[0].MaxDate ?? qDateFact.rows[0].maxdate)
+            qDateFact.rows[0].maxdate
           ) {
-            tanggalPosisiData = String(
-              qDateFact.rows[0].MaxDate ?? qDateFact.rows[0].maxdate
-            );
+            tanggalPosisiData = String(qDateFact.rows[0].maxdate);
           }
         }
       } catch (e) {

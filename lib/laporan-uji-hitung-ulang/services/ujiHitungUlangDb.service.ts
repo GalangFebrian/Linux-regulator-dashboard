@@ -5,9 +5,9 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
   let bankName = "PT BANK SYARIAH XYZ";
   try {
     const pool = await getPool();
-    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-      bankName = qBank.rows[0].KETERANGAN;
+    const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+      bankName = qBank.rows[0].keterangan;
     }
   } catch (error) {
     console.error("Failed to fetch bank name, using default", error);
@@ -22,9 +22,9 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
 
     if (!finalPeriodeStart || !finalPeriodeEnd) {
       try {
-        const defaultDateQuery = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate`);
-        if (defaultDateQuery.rows.length > 0) {
-          const dbDate = defaultDateQuery.rows[0].DateNow;
+        const defaultDateQuery = await pool.query(`select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`);
+        if (defaultDateQuery.rows.length > 0 && defaultDateQuery.rows[0].datenow) {
+          const dbDate = defaultDateQuery.rows[0].datenow;
           if (!finalPeriodeStart) finalPeriodeStart = dbDate;
           if (!finalPeriodeEnd) finalPeriodeEnd = dbDate;
         }
@@ -36,15 +36,11 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
     if (!finalPeriodeStart) finalPeriodeStart = "2026-07-31";
     if (!finalPeriodeEnd) finalPeriodeEnd = "2026-07-31";
 
-    const request = pool.request();
-    request.input("periodeStart", finalPeriodeStart);
-    request.input("periodeEnd", finalPeriodeEnd);
-
     const limitMatch = (metode || "100 Random Sampling").match(/^(\d+)/);
     const limit = limitMatch ? parseInt(limitMatch[1], 10) : 100;
 
-    const query =  `
-      select top ${limit}
+    const query = `
+      select
       totalfasilitasdiproses,
       totalultimateead,
       total_systemckpn,
@@ -57,36 +53,40 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
       recalculated,
       ecl_final
       from report_backtesting_ckpn_recalculation_test
-      where tanggal_laporan between @periodeStart and @periodeEnd
+      where to_char(tanggal_laporan, 'YYYY-MM-DD') between $1 and $2
+      limit $3
     `;
-    const result = await request.query(query);
+    const result = await pool.query(query, [finalPeriodeStart, finalPeriodeEnd, limit]);
     recordset = result.rows || [];
   } catch (error) {
     console.error("Error executing uji hitung ulang query", error);
   }
 
   const summary = recordset.length > 0 ? recordset[0] : null;
-  const selisihKeseluruhanVal = summary ? Math.abs((summary.Total_HitungUlang || 0) - (summary.Total_SystemCKPN || 0)) : 0;
+  const selisihKeseluruhanVal = summary ? Math.abs((Number(summary.total_hitungulang) || 0) - (Number(summary.total_systemckpn) || 0)) : 0;
 
-  const rincianSampelList = recordset.map((row, index) => {
-    const variance = Number(Math.abs((row.Recalculated || 0) - (row.ECL_Final || 0)).toFixed(2));
+  const rincianSampelList = recordset.map((row: any, index: number) => {
+    const recalculated = Number(row.recalculated) || 0;
+    const eclFinal = Number(row.ecl_final) || 0;
+    const outstanding = Number(row.outstanding) || 0;
+    const variance = Number(Math.abs(recalculated - eclFinal).toFixed(2));
     const status = variance <= 1000 ? "PASSED" : "NOT PASSED";
 
     return {
       sampelId: (index + 1).toString().padStart(3, '0'),
-      noRekening: row.Nomor_Kontrak || "-",
+      noRekening: row.nomor_kontrak || "-",
       sektorRiil: "-",
       infoAgunanLgd: "-",
       parameterInput: {
-        psakStage: row.Stage ? `Stage ${row.Stage}` : "-",
-        ultimateEadAmount: row.Outstanding || 0,
-        assignedPdRate: row.PD != null ? `${Number(row.PD).toFixed(6)} (${(Number(row.PD) * 100).toFixed(2)}%)` : "0.000000 (0.00%)",
-        assignedLgdRate: row.LGD != null ? `${Number(row.LGD).toFixed(6)} (${(Number(row.LGD) * 100).toFixed(2)}%)` : "0.000000 (0.00%)",
+        psakStage: row.stage ? `Stage ${row.stage}` : "-",
+        ultimateEadAmount: outstanding,
+        assignedPdRate: row.pd != null ? `${Number(row.pd).toFixed(6)} (${(Number(row.pd) * 100).toFixed(2)}%)` : "0.000000 (0.00%)",
+        assignedLgdRate: row.lgd != null ? `${Number(row.lgd).toFixed(6)} (${(Number(row.lgd) * 100).toFixed(2)}%)` : "0.000000 (0.00%)",
       },
       ujiRekalkulasi: {
-        formula: `(Rp ${(row.Outstanding || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} * ${row.PD || 0} * ${row.LGD || 0})`,
-        recalculatedCkpn: Number((row.Recalculated || 0).toFixed(2)),
-        systemRecordedCkpn: Number((row.ECL_Final || 0).toFixed(2)),
+        formula: `(Rp ${outstanding.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} * ${Number(row.pd) || 0} * ${Number(row.lgd) || 0})`,
+        recalculatedCkpn: Number(recalculated.toFixed(2)),
+        systemRecordedCkpn: Number(eclFinal.toFixed(2)),
         variance: variance,
         status: `[ ${status} ]`,
       }
@@ -104,10 +104,10 @@ export async function getLaporanUjiHitungUlangFromDB(periodeStart?: string, peri
       endDate: finalPeriodeEnd,
     },
     ekstraksiData: {
-      totalSampelDitarik: summary ? summary.TotalFasilitasDiproses : 0,
-      totalUltimateEad: summary ? summary.TotalUltimateEAD : 0,
-      totalSystemCkpn: summary ? summary.Total_SystemCKPN : 0,
-      totalHitungUlang: summary ? summary.Total_HitungUlang : 0,
+      totalSampelDitarik: summary ? Number(summary.totalfasilitasdiproses) || 0 : 0,
+      totalUltimateEad: summary ? Number(summary.totalultimateead) || 0 : 0,
+      totalSystemCkpn: summary ? Number(summary.total_systemckpn) || 0 : 0,
+      totalHitungUlang: summary ? Number(summary.total_hitungulang) || 0 : 0,
       selisihKeseluruhan: selisihKeseluruhanVal,
     },
     rincianSampelList: rincianSampelList,

@@ -1,7 +1,14 @@
 import { getPool } from "@/lib/db";
-import type { ReportLgdFloorDashboardData, LgdFloorDashboardItem } from "@/lib/dashboard-lgd-floor/types/lgdFloorDashboard";
+import type {
+  ReportLgdFloorDashboardData,
+  LgdFloorDashboardItem,
+  LgdFloorDashboardFilters,
+  LgdFloorAkadOption,
+} from "@/lib/dashboard-lgd-floor/types/lgdFloorDashboard";
 
-export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloorDashboardData> {
+export async function getLaporanLgdFloorDashboardFromDB(
+  filters?: LgdFloorDashboardFilters
+): Promise<ReportLgdFloorDashboardData> {
   const pool = await getPool();
 
   let theme = null;
@@ -21,68 +28,141 @@ export async function getLaporanLgdFloorDashboardFromDB(): Promise<ReportLgdFloo
   }
 
   // 0. Fetch Bank Name
-  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
-    ? qBank.rows[0].KETERANGAN
-    : "PT Bank Syariah";
+  let bankName = "PT Bank Syariah";
+  try {
+    const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+      bankName = String(qBank.rows[0].keterangan);
+    }
+  } catch (e) {
+    console.error("Failed to fetch bank name:", e);
+  }
 
   // 1. Fetch Snapshot Date
-  const qDate = await pool.query(`select (date_trunc('month', datenow))::date - 1 as datenow from ref_currentdate`);
-  let snapshotDate = "";
-  if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-    const d = qDate.rows[0].DateNow;
-    if (d instanceof Date) {
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      snapshotDate = `${year}-${month}-${day}`;
-    } else {
-      snapshotDate = String(d).split('T')[0];
+  let snapshotDate = "2025-12-31";
+  try {
+    const qDate = await pool.query(
+      `select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow from ref_currentdate limit 1`
+    );
+    if (qDate.rows.length > 0 && qDate.rows[0].datenow) {
+      snapshotDate = String(qDate.rows[0].datenow).split("T")[0];
     }
+  } catch (e) {
+    console.error("Failed to fetch snapshot date:", e);
   }
 
   // 2. Fetch Segments List
-  const qSegmen = await pool.query(`select ltrim(substring(name, strpos(name, '-') + 1, length(name))) from segment where kodeform='LGD' and id!='99'`);
-  const segments = qSegmen.rows.map((r: any) => r.name);
+  let segments: string[] = [];
+  try {
+    const qSegmen = await pool.query(
+      `select ltrim(substring(name, strpos(name, '-') + 1, length(name))) as name from segment where kodeform = 'LGD' and id != 99 order by id asc`
+    );
+    segments = qSegmen.rows.map((r: any) => String(r.name || "").trim()).filter(Boolean);
+  } catch (e) {
+    console.error("Failed to fetch segments:", e);
+  }
 
-  // Use the exact SQL script provided by the user
-  const query = `
-    select cif
-      ,no_fasilitas
-      ,segmen
-      ,akad
-      ,ead_netto
-      ,nrv
-      ,lgd_mentah
-      ,lgd_raw
-      ,floor_limit
-      ,lgd_final
-      ,persen_lgd_final
-      ,status_validasi
-      ,tanggal_laporan
-  from reportaudit_implementasi_lgd_floor
-  `;
+  // 3. Fetch Jenis Akad List
+  let akadList: LgdFloorAkadOption[] = [];
+  try {
+    const qAkad = await pool.query(
+      `select sandi, keterangan from ref_jenisakad where keterangan is not null order by sandi asc`
+    );
+    akadList = qAkad.rows.map((r: any) => ({
+      sandi: String(r.sandi || "").trim(),
+      keterangan: String(r.keterangan || "").trim(),
+    }));
+  } catch (e) {
+    console.error("Failed to fetch akad list:", e);
+  }
 
-  const q = await pool.query(query);
+  const activeTanggal = filters?.tanggal || snapshotDate || "2025-12-31";
+  const activeSegmen = filters?.segmen || "ALL";
+  const activeAkad = filters?.akad || "ALL";
+  const activeStatus = filters?.status || "ALL";
+  const activeSearch = (filters?.search || "").trim();
 
-  const data: LgdFloorDashboardItem[] = q.rows.map((row: any) => ({
-    noCif: row.CIF || "",
-    noFasilitas: row.No_Fasilitas || "",
-    segmen: row.Segmen || "Unknown",
-    ead: Number(row.EAD_Netto) || 0,
-    nrv: Number(row.NRV) || 0,
-    lgdMentah: Number(row.LGD_Mentah) || 0,
-    lgdFinal: Number(row.LGD_Raw) || 0,
-    persenLgdFinal: Number(row.Persen_LGD_Final) || 0,
-    status: (row.Status_Validasi || "").toUpperCase(),
-  }));
+  let data: LgdFloorDashboardItem[] = [];
+  try {
+    const params: any[] = [activeTanggal];
+    let query = `
+      select
+        a.cifno as no_cif,
+        a.nomorrekening as no_fasilitas,
+        ltrim(substring(b.name, strpos(b.name, '-') + 1, length(b.name))) as segmen,
+        c.keterangan as jenis_akad,
+        '2' as stage,
+        a.startdefaultbalance as ead,
+        a.totalrecovery as nrv,
+        coalesce(a.startdefaultbalance, 0) - coalesce(a.totalrecovery, 0) as lgd_mentah_rupiah,
+        a.lgdrate as lgd_mentah_persen,
+        a.base_lgd_unsecured as floor_limit,
+        a.lgdfinalrate as lgdfinalrate,
+        to_char(a.tanggallaporan, 'YYYY-MM-DD') as tanggallaporan,
+        case when a.lgdrate < a.base_lgd_unsecured then 'FLOORED' else 'PASS' end as status
+      from lgd_calculation_detail a
+      left join segment b on a.segmen::text = b.id::text and b.kodeform = 'LGD'
+      left join ref_jenisakad c on a.jenisakad = c.sandi
+      where to_char(a.tanggallaporan, 'YYYY-MM-DD') = $1
+    `;
+
+    if (activeSegmen !== "ALL") {
+      params.push(activeSegmen);
+      query += ` and ltrim(substring(b.name, strpos(b.name, '-') + 1, length(b.name))) = $${params.length}`;
+    }
+
+    if (activeAkad !== "ALL") {
+      params.push(activeAkad);
+      query += ` and a.jenisakad = $${params.length}`;
+    }
+
+    if (activeStatus !== "ALL") {
+      params.push(activeStatus.toUpperCase());
+      query += ` and (case when a.lgdrate < a.base_lgd_unsecured then 'FLOORED' else 'PASS' end) = $${params.length}`;
+    }
+
+    if (activeSearch !== "") {
+      params.push(`%${activeSearch}%`);
+      query += ` and (a.cifno ilike $${params.length} or a.nomorrekening ilike $${params.length})`;
+    }
+
+    query += ` order by a.nomorrekening asc`;
+
+    const q = await pool.query(query, params);
+
+    data = q.rows.map((row: any) => ({
+      noCif: row.no_cif || "",
+      noFasilitas: row.no_fasilitas || "",
+      segmen: row.segmen || "Unknown",
+      akad: row.jenis_akad || "",
+      stage: row.stage || "2",
+      ead: Number(row.ead) || 0,
+      nrv: Number(row.nrv) || 0,
+      lgdMentah: Number(row.lgd_mentah_rupiah) || 0,
+      lgdFinal: Number(row.lgd_mentah_persen) || 0,
+      floorLimit: Number(row.floor_limit) || 0,
+      persenLgdFinal: Number(row.lgdfinalrate) || 0,
+      tanggalLaporan: row.tanggallaporan || "",
+      status: String(row.status || "").toUpperCase(),
+    }));
+  } catch (e) {
+    console.error("Failed to fetch dashboard-lgd-floor data:", e);
+  }
 
   return {
     items: data,
     bankName,
-    snapshotDate,
+    snapshotDate: activeTanggal,
     segments,
-    theme
+    akadList,
+    filters: {
+      tanggal: activeTanggal,
+      segmen: activeSegmen,
+      akad: activeAkad,
+      status: activeStatus,
+      search: activeSearch,
+    },
+    theme,
   };
 }
 

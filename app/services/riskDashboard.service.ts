@@ -308,24 +308,25 @@ export async function getDataCKPNExportExcel(filter: Filter) {
     const pool = await getPool();
 
     const currDate = filter.periode ?? "2024-12-31";
-
-    const request = pool.request();
-
-    request.input("curr_date", '' /* sql.Date */, currDate);
-    request.input("kategori", '' /* sql.VarChar */, filter.kategori);
+    const kategori = filter.kategori ?? "ALL";
 
     const query = `
-declare @prev_date date = eomonth(dateadd(month, -1, @curr_date));
-
-with curr as (
-    select no_rekening_lbut as kontrak, ecl_final
-    from ckpn_final
-    where tanggal_laporan = @curr_date
+with basedate as (
+    select
+        cast($1 as date) as curr_date,
+        (date_trunc('month', cast($1 as date)) - interval '1 day')::date as prev_date
+),
+curr as (
+    select a.no_rekening_lbut as kontrak, a.ecl_final
+    from ckpn_final a
+    cross join basedate b
+    where a.tanggal_laporan = b.curr_date
 ),
 prev as (
-    select no_rekening_lbut as kontrak, ecl_final
-    from ipsak71_dmm..ckpn_final
-    where tanggal_laporan = @prev_date
+    select a.no_rekening_lbut as kontrak, a.ecl_final
+    from ckpn_final a
+    cross join basedate b
+    where a.tanggal_laporan = b.prev_date
 ),
 gabung as (
     select
@@ -338,9 +339,9 @@ gabung as (
 select
     kategori,
     count(*) as jumlah_kontrak,
-    sum(coalesce(ecl_curr,0)) as total_ecl_current,
-    sum(coalesce(ecl_prev,0)) as total_ecl_prev,
-    sum(coalesce(ecl_curr,0) - coalesce(ecl_prev,0)) as perubahan_ecl
+    sum(coalesce(ecl_curr, 0)) as total_ecl_current,
+    sum(coalesce(ecl_prev, 0)) as total_ecl_prev,
+    sum(coalesce(ecl_curr, 0) - coalesce(ecl_prev, 0)) as perubahan_ecl
 from (
     select *,
         case
@@ -352,13 +353,13 @@ from (
         end as kategori
     from gabung
 ) x
-where (@kategori = 'ALL' or kategori = @kategori)
+where ($2 = 'ALL' or kategori = $2)
 group by kategori
-order by kategori;
+order by kategori
 `;
-    const result = await request.query(query);
+    const result = await pool.query(query, [currDate, kategori]);
     console.log("CKPN RESULT:", result.rows);
-    console.log("PARAM:", filter.kategori);
+    console.log("PARAM:", kategori);
 
     return result.rows;
 }

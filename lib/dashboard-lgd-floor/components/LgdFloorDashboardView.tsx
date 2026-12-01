@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import {
   PieChart,
   Pie,
@@ -72,11 +73,68 @@ export interface DashboardTheme {
 }
 
 export default function LgdFloorDashboardView({ initialData, initialTheme }: Props) {
-  const [theme, setTheme] = React.useState<DashboardTheme | null>(initialTheme || null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [theme] = React.useState<DashboardTheme | null>(initialTheme || null);
 
-  const [data] = useState<LgdFloorDashboardItem[]>(initialData.items || []);
+  const data: LgdFloorDashboardItem[] = initialData.items || [];
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [segmentFilter, setSegmentFilter] = useState<string>("ALL");
+
+  const [tanggal, setTanggal] = useState<string>(initialData.filters?.tanggal || initialData.snapshotDate || "2025-12-31");
+  const [segmen, setSegmen] = useState<string>(initialData.filters?.segmen || "ALL");
+  const [akad, setAkad] = useState<string>(initialData.filters?.akad || "ALL");
+  const [statusParam, setStatusParam] = useState<string>(initialData.filters?.status || "ALL");
+  const [search, setSearch] = useState<string>(initialData.filters?.search || "");
+
+  useEffect(() => {
+    setTanggal(initialData.filters?.tanggal || initialData.snapshotDate || "2025-12-31");
+    setSegmen(initialData.filters?.segmen || "ALL");
+    setAkad(initialData.filters?.akad || "ALL");
+    setStatusParam(initialData.filters?.status || "ALL");
+    setSearch(initialData.filters?.search || "");
+    setStatusFilter("ALL");
+    setSegmentFilter("ALL");
+  }, [initialData]);
+
+  const applyFilters = (next?: {
+    tanggal?: string;
+    segmen?: string;
+    akad?: string;
+    status?: string;
+    search?: string;
+  }) => {
+    const fTanggal = next?.tanggal ?? tanggal;
+    const fSegmen = next?.segmen ?? segmen;
+    const fAkad = next?.akad ?? akad;
+    const fStatus = next?.status ?? statusParam;
+    const fSearch = next?.search ?? search;
+
+    const params = new URLSearchParams();
+    if (fTanggal) params.set("tanggal", fTanggal);
+    if (fSegmen && fSegmen !== "ALL") params.set("segmen", fSegmen);
+    if (fAkad && fAkad !== "ALL") params.set("akad", fAkad);
+    if (fStatus && fStatus !== "ALL") params.set("status", fStatus);
+    if (fSearch.trim()) params.set("search", fSearch.trim());
+
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
+
+  const handleResetFilters = () => {
+    setSegmen("ALL");
+    setAkad("ALL");
+    setStatusParam("ALL");
+    setSearch("");
+    setStatusFilter("ALL");
+    setSegmentFilter("ALL");
+    const params = new URLSearchParams();
+    if (tanggal) params.set("tanggal", tanggal);
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
+
+  const hasActiveFilter = segmen !== "ALL" || akad !== "ALL" || statusParam !== "ALL" || search.trim() !== "";
 
   const filteredTableData = React.useMemo(() => {
     let result = data;
@@ -161,6 +219,106 @@ export default function LgdFloorDashboardView({ initialData, initialTheme }: Pro
             <p className="text-xs font-medium uppercase tracking-wider mt-0.5" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>
               Validasi Kontrol Konservatisme PSAK413
             </p>
+          </div>
+          <div className="border-t border-white/20 pt-3 mt-1 px-4 pb-2 flex flex-wrap items-end gap-4 text-xs">
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold opacity-90" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Posisi Data</span>
+              <input
+                type="date"
+                value={tanggal}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTanggal(val);
+                  if (val) applyFilters({ tanggal: val });
+                }}
+                className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold opacity-90" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Segmen</span>
+              <select
+                value={segmen}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSegmen(val);
+                  applyFilters({ segmen: val });
+                }}
+                className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer min-w-[150px]"
+              >
+                <option value="ALL">ALL SEGMEN</option>
+                {(initialData.segments || []).map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold opacity-90" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Jenis Akad</span>
+              <select
+                value={akad}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAkad(val);
+                  applyFilters({ akad: val });
+                }}
+                className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer min-w-[180px]"
+              >
+                <option value="ALL">ALL AKAD</option>
+                {(initialData.akadList || []).map((a) => (
+                  <option key={a.sandi} value={a.sandi}>{a.keterangan}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold opacity-90" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Status</span>
+              <select
+                value={statusParam}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStatusParam(val);
+                  applyFilters({ status: val });
+                }}
+                className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer min-w-[120px]"
+              >
+                <option value="ALL">ALL STATUS</option>
+                <option value="FLOORED">FLOORED</option>
+                <option value="PASS">PASS</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold opacity-90" style={{ color: (initialData as any).theme?.color_text_primary || '#ffffff' }}>Cari CIF / No Fasilitas</span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Ketik CIF / No Fasilitas..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") applyFilters({ search });
+                  }}
+                  className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 w-48"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyFilters({ search })}
+                  className="px-3 py-1.5 rounded font-semibold bg-white/90 text-slate-800 hover:bg-white transition-colors shadow-sm cursor-pointer"
+                >
+                  Cari
+                </button>
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="px-3 py-1.5 rounded font-semibold bg-red-600/90 text-white hover:bg-red-600 transition-colors shadow-sm cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -271,6 +429,13 @@ export default function LgdFloorDashboardView({ initialData, initialTheme }: Pro
                         </tr>
                       );
                     })}
+                    {filteredTableData.length === 0 && (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-8 text-center text-slate-500 italic">
+                          Tidak ada data yang ditemukan untuk filter ini.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

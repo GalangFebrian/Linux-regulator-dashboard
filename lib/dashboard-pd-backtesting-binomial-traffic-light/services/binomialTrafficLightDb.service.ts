@@ -287,11 +287,9 @@ export async function getBinomialTrafficLightData(
       if (
         qBank.rows &&
         qBank.rows.length > 0 &&
-        (qBank.rows[0].KETERANGAN ?? qBank.rows[0].keterangan)
+        qBank.rows[0].keterangan
       ) {
-        bankName = String(
-          qBank.rows[0].KETERANGAN ?? qBank.rows[0].keterangan
-        );
+        bankName = String(qBank.rows[0].keterangan);
       }
     } catch (e) {
       console.warn("Failed to fetch bank name", e);
@@ -306,11 +304,9 @@ export async function getBinomialTrafficLightData(
         if (
           qDate.rows &&
           qDate.rows.length > 0 &&
-          (qDate.rows[0].MaxDate ?? qDate.rows[0].maxdate)
+          qDate.rows[0].maxdate
         ) {
-          tanggalPosisiData = String(
-            qDate.rows[0].MaxDate ?? qDate.rows[0].maxdate
-          );
+          tanggalPosisiData = String(qDate.rows[0].maxdate);
         }
       } catch (e) {
         console.warn(
@@ -339,14 +335,14 @@ export async function getBinomialTrafficLightData(
       dbSegments = (qSegment.rows || [])
         .map(
           (row: {
-            Sandi?: unknown;
-            FullName?: unknown;
-            Keterangan?: unknown;
+            sandi?: unknown;
+            fullname?: unknown;
+            keterangan?: unknown;
           }) => {
-            const id = String(row.Sandi ?? "").trim();
-            const name = String(row.Keterangan ?? row.Sandi ?? "").trim();
+            const id = String(row.sandi ?? "").trim();
+            const name = String(row.keterangan ?? row.sandi ?? "").trim();
             const rawName = String(
-              row.FullName ?? row.Keterangan ?? row.Sandi ?? ""
+              row.fullname ?? row.keterangan ?? row.sandi ?? ""
             ).trim();
             return { id, name, rawName };
           }
@@ -370,24 +366,25 @@ export async function getBinomialTrafficLightData(
 
     // 5. Kueri A: Baris Granular Matriks & Series Grouped Bar Chart (E vs D)
     try {
-      const reqA = pool.request().input("TargetDate", tanggalPosisiData);
+      const paramsA: any[] = [tanggalPosisiData];
 
       let queryA: string;
       if (isAllSegments) {
         queryA = `
           SELECT
               rating_bucket,
-              SUM(total_obligor_n) AS total_obligor_n,
-              CAST(SUM(expected_default_e) AS NUMERIC(18,2)) AS expected_default_e,
-              SUM(actual_default_d) AS actual_default_d,
-              CAST(SUM(actual_default_d) - SUM(expected_default_e) AS NUMERIC(18,2)) AS variance_default_count,
-              CAST(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(expected_default_e) / SUM(total_obligor_n)) * 100.0 ELSE 0 END AS NUMERIC(8,4)) AS avg_predicted_pd_pct,
-              CAST(CASE WHEN SUM(total_obligor_n) > 0 THEN (CAST(SUM(actual_default_d) AS NUMERIC(18,6)) / SUM(total_obligor_n)) * 100.0 ELSE 0 END AS NUMERIC(8,4)) AS observed_default_rate_pct,
-              CAST(
+              SUM(total_obligor_n)::INT AS total_obligor_n,
+              ROUND(SUM(expected_default_e)::NUMERIC, 2) AS expected_default_e,
+              SUM(actual_default_d)::INT AS actual_default_d,
+              ROUND((SUM(actual_default_d) - SUM(expected_default_e))::NUMERIC, 2) AS variance_default_count,
+              ROUND(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(expected_default_e) / SUM(total_obligor_n)) * 100.0 ELSE 0 END, 4) AS avg_predicted_pd_pct,
+              ROUND(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(actual_default_d)::NUMERIC / SUM(total_obligor_n)) * 100.0 ELSE 0 END, 4) AS observed_default_rate_pct,
+              ROUND(
                 CASE WHEN SUM(total_obligor_n) > 0
-                  THEN (((CAST(SUM(actual_default_d) AS NUMERIC(18,6)) / SUM(total_obligor_n)) - (SUM(expected_default_e) / SUM(total_obligor_n))) * 10000.0)
-                  ELSE 0 END
-              AS NUMERIC(10,2)) AS variance_rate_bps,
+                  THEN (((SUM(actual_default_d)::NUMERIC / SUM(total_obligor_n)) - (SUM(expected_default_e) / SUM(total_obligor_n))) * 10000.0)
+                  ELSE 0 END,
+                2
+              ) AS variance_rate_bps,
               MIN(p_value_one_tailed) AS p_value_one_tailed,
               MIN(p_value_two_tailed) AS p_value_two_tailed,
               CASE
@@ -402,12 +399,12 @@ export async function getBinomialTrafficLightData(
               END AS sharia_conservatism_flag,
               MAX(kesimpulan_uji) AS kesimpulan_uji
           FROM vw_dash_binomial_traffic_light
-          WHERE CAST(tgl_validasi AS DATE) = CAST(@TargetDate AS DATE)
+          WHERE tgl_validasi = CAST($1 AS DATE)
           GROUP BY bucket_sort_order, rating_bucket
           ORDER BY bucket_sort_order ASC, rating_bucket ASC
         `;
       } else {
-        reqA.input("Segmen", selectedOption.rawName);
+        paramsA.push(selectedOption.rawName);
         queryA = `
           SELECT
               rating_bucket,
@@ -424,13 +421,13 @@ export async function getBinomialTrafficLightData(
               sharia_conservatism_flag,
               kesimpulan_uji
           FROM vw_dash_binomial_traffic_light
-          WHERE CAST(tgl_validasi AS DATE) = CAST(@TargetDate AS DATE)
-            AND segmen_produk = @Segmen
+          WHERE tgl_validasi = CAST($1 AS DATE)
+            AND segmen_produk = $2
           ORDER BY bucket_sort_order ASC, rating_bucket ASC
         `;
       }
 
-      const qA = await reqA.query(queryA);
+      const qA = await pool.query(queryA, paramsA);
       rows = (qA.rows || []).map((r: SqlMatrixRow, idx: number) => ({
         ratingBucket: String(r.rating_bucket ?? ""),
         bucketSortOrder: idx + 1,
@@ -456,48 +453,48 @@ export async function getBinomialTrafficLightData(
 
     // 6. Kueri B: Baris Footer Total Segmen (Weighted Average PD & ODR - BR-BIN-04)
     try {
-      const reqB = pool.request().input("TargetDate", tanggalPosisiData);
+      const paramsB: any[] = [tanggalPosisiData];
 
       let queryB: string;
       if (isAllSegments) {
         queryB = `
           SELECT
-              SUM(total_obligor_n) AS total_n,
-              CAST(SUM(expected_default_e) AS NUMERIC(18,2)) AS total_e,
-              SUM(actual_default_d) AS total_d,
-              CAST(SUM(actual_default_d) - SUM(expected_default_e) AS NUMERIC(18,2)) AS total_variance_d_e,
-              CAST(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(expected_default_e) / SUM(total_obligor_n)) * 100.0 ELSE 0 END AS NUMERIC(8,4)) AS weighted_avg_pd_pct,
-              CAST(CASE WHEN SUM(total_obligor_n) > 0 THEN (CAST(SUM(actual_default_d) AS NUMERIC(18,6)) / SUM(total_obligor_n)) * 100.0 ELSE 0 END AS NUMERIC(8,4)) AS weighted_odr_pct,
-              SUM(CASE WHEN traffic_light_status = 'GREEN' THEN 1 ELSE 0 END) AS green_cnt,
-              SUM(CASE WHEN traffic_light_status = 'AMBER' THEN 1 ELSE 0 END) AS amber_cnt,
-              SUM(CASE WHEN traffic_light_status = 'RED' THEN 1 ELSE 0 END) AS red_cnt,
-              SUM(CASE WHEN sharia_conservatism_flag = 'OVER-CONSERVATIVE' THEN 1 ELSE 0 END) AS over_conservative_cnt
+              SUM(total_obligor_n)::INT AS total_n,
+              ROUND(SUM(expected_default_e)::NUMERIC, 2) AS total_e,
+              SUM(actual_default_d)::INT AS total_d,
+              ROUND((SUM(actual_default_d) - SUM(expected_default_e))::NUMERIC, 2) AS total_variance_d_e,
+              ROUND(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(expected_default_e) / SUM(total_obligor_n)) * 100.0 ELSE 0 END, 4) AS weighted_avg_pd_pct,
+              ROUND(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(actual_default_d)::NUMERIC / SUM(total_obligor_n)) * 100.0 ELSE 0 END, 4) AS weighted_odr_pct,
+              SUM(CASE WHEN traffic_light_status = 'GREEN' THEN 1 ELSE 0 END)::INT AS green_cnt,
+              SUM(CASE WHEN traffic_light_status = 'AMBER' THEN 1 ELSE 0 END)::INT AS amber_cnt,
+              SUM(CASE WHEN traffic_light_status = 'RED' THEN 1 ELSE 0 END)::INT AS red_cnt,
+              SUM(CASE WHEN sharia_conservatism_flag = 'OVER-CONSERVATIVE' THEN 1 ELSE 0 END)::INT AS over_conservative_cnt
           FROM vw_dash_binomial_traffic_light
-          WHERE CAST(tgl_validasi AS DATE) = CAST(@TargetDate AS DATE)
+          WHERE tgl_validasi = CAST($1 AS DATE)
         `;
       } else {
-        reqB.input("Segmen", selectedOption.rawName);
+        paramsB.push(selectedOption.rawName);
         queryB = `
           SELECT
               segmen_produk,
-              SUM(total_obligor_n) AS total_n,
-              CAST(SUM(expected_default_e) AS NUMERIC(18,2)) AS total_e,
-              SUM(actual_default_d) AS total_d,
-              CAST(SUM(actual_default_d) - SUM(expected_default_e) AS NUMERIC(18,2)) AS total_variance_d_e,
-              CAST(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(expected_default_e) / SUM(total_obligor_n)) * 100.0 ELSE 0 END AS NUMERIC(8,4)) AS weighted_avg_pd_pct,
-              CAST(CASE WHEN SUM(total_obligor_n) > 0 THEN (CAST(SUM(actual_default_d) AS NUMERIC(18,6)) / SUM(total_obligor_n)) * 100.0 ELSE 0 END AS NUMERIC(8,4)) AS weighted_odr_pct,
-              SUM(CASE WHEN traffic_light_status = 'GREEN' THEN 1 ELSE 0 END) AS green_cnt,
-              SUM(CASE WHEN traffic_light_status = 'AMBER' THEN 1 ELSE 0 END) AS amber_cnt,
-              SUM(CASE WHEN traffic_light_status = 'RED' THEN 1 ELSE 0 END) AS red_cnt,
-              SUM(CASE WHEN sharia_conservatism_flag = 'OVER-CONSERVATIVE' THEN 1 ELSE 0 END) AS over_conservative_cnt
+              SUM(total_obligor_n)::INT AS total_n,
+              ROUND(SUM(expected_default_e)::NUMERIC, 2) AS total_e,
+              SUM(actual_default_d)::INT AS total_d,
+              ROUND((SUM(actual_default_d) - SUM(expected_default_e))::NUMERIC, 2) AS total_variance_d_e,
+              ROUND(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(expected_default_e) / SUM(total_obligor_n)) * 100.0 ELSE 0 END, 4) AS weighted_avg_pd_pct,
+              ROUND(CASE WHEN SUM(total_obligor_n) > 0 THEN (SUM(actual_default_d)::NUMERIC / SUM(total_obligor_n)) * 100.0 ELSE 0 END, 4) AS weighted_odr_pct,
+              SUM(CASE WHEN traffic_light_status = 'GREEN' THEN 1 ELSE 0 END)::INT AS green_cnt,
+              SUM(CASE WHEN traffic_light_status = 'AMBER' THEN 1 ELSE 0 END)::INT AS amber_cnt,
+              SUM(CASE WHEN traffic_light_status = 'RED' THEN 1 ELSE 0 END)::INT AS red_cnt,
+              SUM(CASE WHEN sharia_conservatism_flag = 'OVER-CONSERVATIVE' THEN 1 ELSE 0 END)::INT AS over_conservative_cnt
           FROM vw_dash_binomial_traffic_light
-          WHERE CAST(tgl_validasi AS DATE) = CAST(@TargetDate AS DATE)
-            AND segmen_produk = @Segmen
+          WHERE tgl_validasi = CAST($1 AS DATE)
+            AND segmen_produk = $2
           GROUP BY segmen_produk
         `;
       }
 
-      const qB = await reqB.query(queryB);
+      const qB = await pool.query(queryB, paramsB);
       if (
         qB.rows &&
         qB.rows.length > 0 &&
@@ -587,7 +584,7 @@ export async function getCohortDetailForExport(
 
   try {
     const pool = await getPool();
-    const request = pool.request().input("TargetDate", tglValidasi);
+    const params: any[] = [tglValidasi];
 
     let query = `
       SELECT
@@ -600,22 +597,22 @@ export async function getCohortDetailForExport(
         is_actual_default_t0,
         default_trigger_reason
       FROM stg_pd_backtest_cohort
-      WHERE CAST(tgl_validasi AS DATE) = CAST(@TargetDate AS DATE)
+      WHERE tgl_validasi = CAST($1 AS DATE)
     `;
 
     if (!isAllSegments && segmenRawName) {
-      request.input("Segmen", segmenRawName);
-      query += ` AND segmen_produk = @Segmen`;
+      params.push(segmenRawName);
+      query += ` AND segmen_produk = $${params.length}`;
     }
 
     if (ratingBucketFilter && ratingBucketFilter !== "ALL") {
-      request.input("Bucket", ratingBucketFilter);
-      query += ` AND rating_bucket = @Bucket`;
+      params.push(ratingBucketFilter);
+      query += ` AND rating_bucket = $${params.length}`;
     }
 
     query += ` ORDER BY rating_bucket ASC, no_rekening ASC`;
 
-    const result = await request.query(query);
+    const result = await pool.query(query, params);
     return (result.rows || []).map((row: SqlCohortRow) => ({
       tglValidasi: String(row.tgl_validasi ?? tglValidasi),
       tglCohortAwal: String(

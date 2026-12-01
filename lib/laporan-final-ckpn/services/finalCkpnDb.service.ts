@@ -8,8 +8,8 @@ export async function getDefaultPeriode(): Promise<string> {
       select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
        from ref_currentdate limit 1
     `);
-    if (q.rows.length > 0 && q.rows[0].DateNow) {
-      return q.rows[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].datenow) {
+      return q.rows[0].datenow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -62,9 +62,9 @@ export async function getLaporanFinalCkpnFromDB(
 
     // Fetch Bank Name
     try {
-      const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-      if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-        bankName = qBank.rows[0].KETERANGAN;
+      const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+        bankName = qBank.rows[0].keterangan;
       }
     } catch (err) {
       console.error("Failed to fetch bank name", err);
@@ -72,45 +72,76 @@ export async function getLaporanFinalCkpnFromDB(
 
     // Execute User's Custom Query exactly as provided, with WHERE clauses added
     const userQuery = `
-      select totalfasilitasdiproses
-      ,totalultimateead
-      ,totalckpn
-      ,total_ead_stage1
-      ,beban_ckpn_stage1
-      ,beban_ckpn_stage1_pct
-      ,total_ead_stage2
-      ,beban_ckpn_stage2
-      ,beban_ckpn_stage2_pct
-  from report_backtesting_ckpn_laporan_final_ckpn_summary 
-  where tanggal_laporan between @periodeStart and @periodeEnd
+      with ckpn_keseluruhan as (
+        select
+          count(*) as totalfasilitasdiproses,
+          coalesce(sum(ultimate_ead), 0) as totalultimateead,
+          coalesce(sum(total_nominal_ckpn), 0) as totalckpn,
+          tgl_proses as tanggal_laporan
+        from fact_psak413_ckpn_final_detail
+        where to_char(tgl_proses, 'YYYY-MM-DD') between $1 and $2
+        group by tgl_proses
+      ),
+      ckpn_stage1 as (
+        select
+          coalesce(sum(ultimate_ead), 0) as total_ead_stage1,
+          coalesce(sum(total_nominal_ckpn), 0) as beban_ckpn_stage1,
+          tgl_proses as tanggal_laporan
+        from fact_psak413_ckpn_final_detail
+        where stage_psak = 1
+          and to_char(tgl_proses, 'YYYY-MM-DD') between $1 and $2
+        group by stage_psak, tgl_proses
+      ),
+      ckpn_stage2 as (
+        select
+          coalesce(sum(ultimate_ead), 0) as total_ead_stage2,
+          coalesce(sum(total_nominal_ckpn), 0) as beban_ckpn_stage2,
+          tgl_proses as tanggal_laporan
+        from fact_psak413_ckpn_final_detail
+        where stage_psak = 2
+          and to_char(tgl_proses, 'YYYY-MM-DD') between $1 and $2
+        group by stage_psak, tgl_proses
+      )
+      select
+        a.totalfasilitasdiproses,
+        a.totalultimateead,
+        a.totalckpn,
+        coalesce(b.total_ead_stage1, 0) as total_ead_stage1,
+        coalesce(b.beban_ckpn_stage1, 0) as beban_ckpn_stage1,
+        coalesce((b.beban_ckpn_stage1 / nullif(b.total_ead_stage1, 0)) * 100, 0) as beban_ckpn_stage1_pct,
+        coalesce(c.total_ead_stage2, 0) as total_ead_stage2,
+        coalesce(c.beban_ckpn_stage2, 0) as beban_ckpn_stage2,
+        coalesce((c.beban_ckpn_stage2 / nullif(c.total_ead_stage2, 0)) * 100, 0) as beban_ckpn_stage2_pct,
+        a.tanggal_laporan
+      from ckpn_keseluruhan a
+      left join ckpn_stage1 b on a.tanggal_laporan = b.tanggal_laporan
+      left join ckpn_stage2 c on a.tanggal_laporan = c.tanggal_laporan
+      order by a.tanggal_laporan desc
     `;
 
     try {
-      const qData = await pool.request()
-        .input("periodeStart", '' /* sql.Date */, periodeStart)
-        .input("periodeEnd", '' /* sql.Date */, periodeEnd)
-        .query(userQuery);
+      const qData = await pool.query(userQuery, [periodeStart, periodeEnd]);
       if (qData.rows && qData.rows.length > 0) {
         const row = qData.rows[0];
 
         konsolidasiData = {
-          totalFasilitasDiproses: Number(row.TotalFasilitasDiproses) || 0,
-          totalUltimateEad: Number(row.TotalUltimateEAD) || 0,
-          totalCkpnWajibBentuk: Number(row.TotalCKPN) || 0,
+          totalFasilitasDiproses: Number(row.totalfasilitasdiproses) || 0,
+          totalUltimateEad: Number(row.totalultimateead) || 0,
+          totalCkpnWajibBentuk: Number(row.totalckpn) || 0,
           stages: [
             {
               stage: 1,
               label: "Performing / 12-Month ECL",
-              totalEad: Number(row.Total_EAD_Stage1) || 0,
-              rataRataBebanCkpn: Number(row.Beban_CKPN_Stage1) || 0,
-              persentaseBeban: Number(row.Beban_CKPN_Stage1_Pct) || 0,
+              totalEad: Number(row.total_ead_stage1) || 0,
+              rataRataBebanCkpn: Number(row.beban_ckpn_stage1) || 0,
+              persentaseBeban: Number(row.beban_ckpn_stage1_pct) || 0,
             },
             {
               stage: 2,
               label: "Combined SICR & Impaired / Lifetime ECL",
-              totalEad: Number(row.Total_EAD_Stage2) || 0,
-              rataRataBebanCkpn: Number(row.Beban_CKPN_Stage2) || 0,
-              persentaseBeban: Number(row.Beban_CKPN_Stage2_Pct) || 0,
+              totalEad: Number(row.total_ead_stage2) || 0,
+              rataRataBebanCkpn: Number(row.beban_ckpn_stage2) || 0,
+              persentaseBeban: Number(row.beban_ckpn_stage2_pct) || 0,
             }
           ]
         };
@@ -146,29 +177,72 @@ export async function searchRekeningFinalCkpn(noRekening: string, periodeStartPa
 
     const pool = await getPool();
     const query = `
-      select no_rekening
-      ,kol
-      ,stage
-      ,ultimate_ead
-      ,pd_rate
-      ,lgd_rate
-      ,hasil_kalkulasi
-      ,tanggal_laporan
-      ,variance_status
-      ,variance_nominal
-   from report_backtesting_ckpn_laporan_final_ckpn_detail limit 1
-  where no_rekening=@NoRekening and tanggal_laporan between @periodeStart and @periodeEnd
-  order by tanggal_laporan desc
+      with hasil_hitung as (
+        select
+          a.no_rekening,
+          b.kolektibilitas as kol,
+          a.stage_psak as stage,
+          coalesce(a.ultimate_ead, 0) as ultimate_ead,
+          coalesce(a.final_pd_rate, 0) as pd_rate,
+          coalesce(c.lgd, 0) as lgd_rate,
+          round((coalesce(a.ultimate_ead, 0) * coalesce(a.final_pd_rate, 0) * coalesce(c.lgd, 0))::numeric, 5) as hasil_kalkulasi,
+          a.tgl_proses as tanggal_laporan
+        from fact_psak413_ckpn_final_detail a
+        left join lateral (
+          select k.kolektibilitas, k.kode_segment
+          from kredit k
+          where k.nomor_rekening = a.no_rekening
+          order by (k.tanggal_laporan = a.tgl_proses) desc, k.tanggal_laporan desc
+          limit 1
+        ) b on true
+        left join lateral (
+          select l.lgd
+          from lgd_calculation_to_ecl l
+          where l.segmen = coalesce(b.kode_segment, a.kode_segment)
+          order by l.tanggal_laporan desc nulls last
+          limit 1
+        ) c on true
+        where a.no_rekening = $1
+          and to_char(a.tgl_proses, 'YYYY-MM-DD') between $2 and $3
+      )
+      select
+        h.no_rekening,
+        h.kol,
+        h.stage,
+        h.ultimate_ead,
+        h.pd_rate,
+        h.lgd_rate,
+        h.hasil_kalkulasi,
+        h.tanggal_laporan,
+        case
+          when abs(h.hasil_kalkulasi - coalesce(a.total_nominal_ckpn, 0)) <= 1000 then 'MATCH'
+          else 'NOT MATCH'
+        end as variance_status,
+        abs(h.hasil_kalkulasi - coalesce(a.total_nominal_ckpn, 0)) as variance_nominal
+      from fact_psak413_ckpn_final_detail a
+      inner join hasil_hitung h on a.no_rekening = h.no_rekening and a.tgl_proses = h.tanggal_laporan
+      where a.no_rekening = $1
+        and to_char(a.tgl_proses, 'YYYY-MM-DD') between $2 and $3
+      order by h.tanggal_laporan desc
+      limit 1
     `;
 
-    const qData = await pool.request()
-      .input('NoRekening', '' /* sql.VarChar */, noRekening)
-      .input("periodeStart", '' /* sql.Date */, periodeStart)
-      .input("periodeEnd", '' /* sql.Date */, periodeEnd)
-      .query(query);
+    const qData = await pool.query(query, [noRekening, periodeStart, periodeEnd]);
 
     if (qData.rows.length > 0) {
-      return qData.rows[0];
+      const r = qData.rows[0];
+      return {
+        No_Rekening: r.no_rekening ?? "",
+        Kol: r.kol ?? "",
+        Stage: r.stage ?? "",
+        Ultimate_EAD: Number(r.ultimate_ead) || 0,
+        PD_Rate: Number(r.pd_rate) || 0,
+        LGD_Rate: Number(r.lgd_rate) || 0,
+        Hasil_Kalkulasi: Number(r.hasil_kalkulasi) || 0,
+        Tanggal_Laporan: r.tanggal_laporan ?? null,
+        Variance_Status: r.variance_status ?? "MATCH",
+        Variance_Nominal: Number(r.variance_nominal) || 0,
+      };
     }
     return null;
   } catch (error) {

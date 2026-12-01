@@ -38,49 +38,94 @@ export async function getLaporanObservasi12BulanFromDB(selectedDate?: string, se
   let dbData: any = {};
   try {
     const pool = await getPool();
-    const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-    if (qBank.rows.length > 0 && qBank.rows[0].KETERANGAN) {
-      bankName = qBank.rows[0].KETERANGAN;
+
+    try {
+      const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+      if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+        bankName = qBank.rows[0].keterangan;
+      }
+    } catch (bankErr) {
+      console.warn("Failed to fetch bank name, using default", bankErr);
     }
 
     if (!snapshotDate) {
       const qDate = await pool.query(`
-        select to_char(dateadd(month, -12, max(report_dt)), 'YYYY-MM-DD') as datenow
+        select to_char((max(report_dt) - interval '12 months')::date, 'YYYY-MM-DD') as datenow
         from source_historydata
       `);
-      if (qDate.rows.length > 0 && qDate.rows[0].DateNow) {
-        snapshotDate = qDate.rows[0].DateNow;
+      if (qDate.rows.length > 0 && qDate.rows[0].datenow) {
+        snapshotDate = qDate.rows[0].datenow;
       } else {
         snapshotDate = "2024-12-31"; // Fallback
       }
     }
 
-    const batasAkhirDate = getBatasAkhirDateStr(snapshotDate);
-
-    const dataQuery = `select 
-awal_observasi
-,cohort
-,early_payoff
-,pembatalan
-,valid
-,total_valid
-,gagal_bayar
-,hit_dpd
-,turun_kolek
-from report_backtesting_pd_jendela_observasi_12bulan where posisi_awal=@PeriodeData`;
+    const dataQuery = `
+      with tanggal_data as (
+        select
+          ($1::date + interval '12 months')::date as max_report_dt,
+          $1::date as start_report_dt
+      ),
+      data_awal as (
+        select a.contract_no, a.dpd, a.report_dt
+        from source_historydata a
+        cross join tanggal_data x
+        where a.report_dt = x.start_report_dt
+      ),
+      data_akhir as (
+        select b.contract_no, b.dpd
+        from source_historydata b
+        cross join tanggal_data x
+        where b.report_dt = x.max_report_dt
+      ),
+      rekapitulasi as (
+        select
+          count(a.contract_no) as awal_observasi,
+          (count(a.contract_no) - count(b.contract_no)) as cohort,
+          (count(a.contract_no) - count(b.contract_no)) as early_payoff,
+          0 as pembatalan,
+          count(a.contract_no) - (count(a.contract_no) - count(b.contract_no)) as valid,
+          a.report_dt as posisi_awal
+        from data_awal a
+        left join data_akhir b on a.contract_no = b.contract_no
+        group by a.report_dt
+      ),
+      hasil as (
+        select
+          sum(case when b.dpd <= 90 then 1 else 0 end) as total_valid,
+          sum(case when b.dpd > 90 then 1 else 0 end) as gagal_bayar,
+          sum(case when b.dpd > 90 and a.dpd > 90 then 1 else 0 end) as hit_dpd,
+          sum(case when b.dpd > 90 and a.dpd <= 90 then 1 else 0 end) as turun_kolek,
+          a.report_dt as posisi_awal
+        from data_awal a
+        inner join data_akhir b on a.contract_no = b.contract_no
+        group by a.report_dt
+      )
+      select
+        a.awal_observasi,
+        a.cohort,
+        a.early_payoff,
+        a.pembatalan,
+        a.valid,
+        b.total_valid,
+        b.gagal_bayar,
+        b.hit_dpd,
+        b.turun_kolek,
+        a.posisi_awal
+      from rekapitulasi a
+      full join hasil b on true
+    `;
 
     console.log("EXECUTING QUERY WITH:", { PeriodeData: snapshotDate });
 
-    const qData = await pool.request()
-      .input('PeriodeData', snapshotDate)
-      .query(dataQuery);
+    const qData = await pool.query(dataQuery, [snapshotDate]);
 
     if (qData.rows.length > 0) {
       dbData = qData.rows[0];
     }
 
   } catch (error) {
-    console.error("Failed to fetch bank name, using default", error);
+    console.error("Failed to fetch observasi 12 bulan data, using default", error);
     if (!snapshotDate) snapshotDate = "2024-11-30";
   }
 
@@ -97,16 +142,16 @@ from report_backtesting_pd_jendela_observasi_12bulan where posisi_awal=@PeriodeD
   }
   const formattedCetakDate = `${formatIndonesianDate(rawCetakDate)}`;
 
-  const totalAwal = dbData?.Awal_Observasi || 0;
-  const totalExcluded = dbData?.Cohort || 0;
-  const earlyPayoff = dbData?.Early_Payoff || 0;
-  const pembatalan = dbData?.Pembatalan || 0;
-  const totalValid = dbData?.Valid || 0;
+  const totalAwal = Number(dbData?.awal_observasi) || 0;
+  const totalExcluded = Number(dbData?.cohort) || 0;
+  const earlyPayoff = Number(dbData?.early_payoff) || 0;
+  const pembatalan = Number(dbData?.pembatalan) || 0;
+  const totalValid = Number(dbData?.valid) || 0;
 
-  const totalNonDefault = dbData?.Total_Valid || 0;
-  const totalDefault = dbData?.Gagal_Bayar || 0;
-  const hitDpd = dbData?.Hit_DPD || 0;
-  const turunKolek = dbData?.Turun_Kolek || 0;
+  const totalNonDefault = Number(dbData?.total_valid) || 0;
+  const totalDefault = Number(dbData?.gagal_bayar) || 0;
+  const hitDpd = Number(dbData?.hit_dpd) || 0;
+  const turunKolek = Number(dbData?.turun_kolek) || 0;
 
   const totalOutcome = totalNonDefault + totalDefault;
   const pctNonDefault = totalOutcome > 0 ? (totalNonDefault / totalOutcome) * 100 : 0;

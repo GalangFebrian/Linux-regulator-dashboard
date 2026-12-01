@@ -8,8 +8,8 @@ export async function getDefaultPeriode(): Promise<string> {
       select to_char((date_trunc('month', datenow))::date - 1, 'YYYY-MM-DD') as datenow
        from ref_currentdate limit 1
     `);
-    if (q.rows.length > 0 && q.rows[0].DateNow) {
-      return q.rows[0].DateNow;
+    if (q.rows.length > 0 && q.rows[0].datenow) {
+      return q.rows[0].datenow;
     }
   } catch (error) {
     console.error("Error fetching getDefaultPeriode:", error);
@@ -27,23 +27,23 @@ export async function getLaporanKlasifikasiKondisiFromDB(
   const start = periodeStart || defaultPeriode;
   const end = periodeEnd || defaultPeriode;
 
-  // Fetch Bank Name from Ref_NamaBank
-  const qBank = await pool.query(`select keterangan  from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].KETERANGAN
-    ? qBank.rows[0].KETERANGAN
+  // Fetch Bank Name from ref_namabank
+  const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+  const bankName = qBank.rows.length > 0 && qBank.rows[0].keterangan
+    ? qBank.rows[0].keterangan
     : "PT BANK SYARIAH XYZ";
 
   const userQuery = `
     select a.keterangan as grade_kondisi 
     ,count(b.nomor_rekening) as jumlah_aset
-    ,sum(coalesce(nilai_agunan,0)) as nilai_awal_nrv
-    ,sum(coalesce(nominal_haircut,0)+coalesce(nominal_biaya,0)+coalesce(nominal_vintage,0)) as penurunan_fisik
-    ,sum(coalesce(effectivecollateralvalue,0)) as adjusted_nrv
-    ,coalesce(b.tanggal_laporan,'1900-01-01') as tanggal_posisidata
+    ,sum(coalesce(nilai_agunan, 0)) as nilai_awal_nrv
+    ,sum(coalesce(nominal_haircut, 0) + coalesce(nominal_biaya, 0) + coalesce(nominal_vintage, 0)) as penurunan_fisik
+    ,sum(coalesce(effectivecollateralvalue, 0)) as adjusted_nrv
+    ,to_char(coalesce(b.tanggal_laporan, date '1900-01-01'), 'YYYY-MM-DD') as tanggal_posisidata
     from ref_assetcondition a
     left join lgd_collateral_recovery b on a.sandi = b.asset_condition and flag = 'ASSET_DAMAGED'
-    where coalesce(b.tanggal_laporan,'1900-01-01') between @periodeStart and @periodeEnd
-    group by a.keterangan,b.tanggal_laporan
+    where to_char(coalesce(b.tanggal_laporan, date '1900-01-01'), 'YYYY-MM-DD') between $1 and $2
+    group by a.keterangan, b.tanggal_laporan
   `;
 
   let meta = {
@@ -57,33 +57,30 @@ export async function getLaporanKlasifikasiKondisiFromDB(
   };
   let data: any[] = [];
 
-  const formatDateId = (dateObj: Date | null | undefined) => {
-    if (!dateObj || isNaN(new Date(dateObj).getTime())) return "";
-    const dt = new Date(dateObj);
+  const formatDateId = (dateVal: string | Date | null | undefined) => {
+    if (!dateVal || isNaN(new Date(dateVal).getTime())) return "";
+    const dt = new Date(dateVal);
     const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
     const d = dt.getDate().toString().padStart(2, '0');
     return `${d} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
   };
 
   try {
-    const qData = await pool.request()
-      .input("periodeStart", '' /* sql.Date */, new Date(start))
-      .input("periodeEnd", '' /* sql.Date */, new Date(end))
-      .query(userQuery);
+    const qData = await pool.query(userQuery, [start, end]);
 
     if (qData.rows && qData.rows.length > 0) {
       // Find the first valid date for meta
-      const firstRowWithDate = qData.rows.find(r => r.Tanggal_PosisiData && r.Tanggal_PosisiData !== '1900-01-01' && !(r.Tanggal_PosisiData instanceof Date && r.Tanggal_PosisiData.getFullYear() === 1900));
+      const firstRowWithDate = qData.rows.find((r: any) => r.tanggal_posisidata && r.tanggal_posisidata !== '1900-01-01');
       if (firstRowWithDate) {
-        meta.tanggalPosisiData = formatDateId(firstRowWithDate.Tanggal_PosisiData) || "N/A";
+        meta.tanggalPosisiData = formatDateId(firstRowWithDate.tanggal_posisidata) || "N/A";
       }
 
-      data = qData.rows.map(row => ({
-        gradeKondisi: row.Grade_Kondisi || "-",
-        jumlahAset: Number(row.Jumlah_Aset) || 0,
-        nilaiAwal: Number(row.Nilai_Awal_NRV) || 0,
-        penurunanFisik: Number(row.Penurunan_Fisik) || 0,
-        adjustedNrv: Number(row.Adjusted_NRV) || 0,
+      data = qData.rows.map((row: any) => ({
+        gradeKondisi: row.grade_kondisi || "-",
+        jumlahAset: Number(row.jumlah_aset) || 0,
+        nilaiAwal: Number(row.nilai_awal_nrv) || 0,
+        penurunanFisik: Number(row.penurunan_fisik) || 0,
+        adjustedNrv: Number(row.adjusted_nrv) || 0,
       }));
     }
   } catch (error) {
