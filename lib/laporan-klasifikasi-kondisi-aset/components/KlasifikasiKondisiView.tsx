@@ -29,6 +29,15 @@ export default function KlasifikasiKondisiView({ initialData , initialTheme }: {
 
   const meta = initialData.meta || {};
   const data = initialData.data || [];
+  const sampelAudit = initialData.sampelAudit || null;
+
+  const totalJumlahAset = data.reduce((acc, curr) => acc + curr.jumlahAset, 0);
+  const totalNilaiAwal = data.reduce((acc, curr) => acc + curr.nilaiAwal, 0);
+  const totalPenurunanFisik = data.reduce((acc, curr) => acc + curr.penurunanFisik, 0);
+  const totalAdjustedNrv = data.reduce((acc, curr) => acc + curr.adjustedNrv, 0);
+  const destructiveCount = data
+    .filter((d) => /hilang|destructive/i.test(d.gradeKondisi))
+    .reduce((acc, curr) => acc + curr.jumlahAset, 0);
 
   const [startDate, setStartDate] = React.useState(meta.startDate || "2025-12-31");
   const [endDate, setEndDate] = React.useState(meta.endDate || "2025-12-31");
@@ -216,16 +225,16 @@ export default function KlasifikasiKondisiView({ initialData , initialTheme }: {
                   <tr className="bg-slate-50 border-t-2 border-slate-300 font-bold">
                     <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200">TOTAL</td>
                     <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-center">
-                      {data.reduce((acc, curr) => acc + curr.jumlahAset, 0)}
+                      {totalJumlahAset}
                     </td>
                     <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">
-                      {formatRupiah(data.reduce((acc, curr) => acc + curr.nilaiAwal, 0))}
+                      {formatRupiah(totalNilaiAwal)}
                     </td>
                     <td className="px-3 py-2 md:px-4 md:py-2 border-r border-slate-200 text-right">
-                      {formatRupiah(data.reduce((acc, curr) => acc + curr.penurunanFisik, 0))}
+                      {formatRupiah(totalPenurunanFisik)}
                     </td>
                     <td className="px-3 py-2 md:px-4 md:py-2 text-right text-[#00875A]">
-                      {formatRupiah(data.reduce((acc, curr) => acc + curr.adjustedNrv, 0))}
+                      {formatRupiah(totalAdjustedNrv)}
                     </td>
                   </tr>
                 </tbody>
@@ -234,48 +243,59 @@ export default function KlasifikasiKondisiView({ initialData , initialTheme }: {
           </div>
         </div>
 
-        {/* Highlight/Conclusion */}
-        <div className="mx-4 md:mx-8 mb-6">
-          <div className="bg-[#FFF9E6] border border-[#FDE047] p-4 md:p-5 shadow-sm">
-            <h3 className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-3 border-b border-amber-200 pb-2">
-              B. CATATAN AUDIT KEPATUHAN SYARIAH (SHARIA CONSERVATISM)
-            </h3>
-            <p className="text-xs text-amber-900 leading-relaxed font-medium mb-2">
-              Telah terjadi erosi nilai perlindungan agunan sebesar <span className="font-bold text-amber-700">Rp 51.03 Miliar</span> pada batch pemrosesan hari ini. Penurunan ini MURNI disebabkan oleh faktor riil:
-            </p>
-            <ol className="list-decimal pl-5 space-y-1 text-xs text-amber-900 leading-relaxed font-medium">
-              <li>Kerusakan fisik bangunan/mesin yang membutuhkan biaya pemulihan (Ujrah).</li>
-              <li>Keusangan teknologi/material (Obsolescence).</li>
-              <li>
-                Terdapat 2 (dua) aset dalam kategori &apos;Destructive&apos; yang ditemukan beralih fungsi menjadi bisnis yang tidak sesuai dengan prinsip Syariah
-                (<span className="italic font-bold">Sharia Flag = False</span>), sehingga sistem memaksakan write-off nilai agunan menjadi Rp 0.
-              </li>
-            </ol>
+        {/* Highlight/Conclusion - hanya tampil jika ada data */}
+        {data.length > 0 && (
+          <div className="mx-4 md:mx-8 mb-6">
+            <div className="bg-[#FFF9E6] border border-[#FDE047] p-4 md:p-5 shadow-sm">
+              <h3 className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-3 border-b border-amber-200 pb-2">
+                B. CATATAN AUDIT KEPATUHAN SYARIAH (SHARIA CONSERVATISM)
+              </h3>
+              <p className="text-xs text-amber-900 leading-relaxed font-medium mb-2">
+                Telah terjadi erosi nilai perlindungan agunan sebesar <span className="font-bold text-amber-700">{formatRupiah(totalPenurunanFisik)}</span> atas <span className="font-bold">{totalJumlahAset.toLocaleString("id-ID")}</span> aset pada batch pemrosesan periode ini. Penurunan ini MURNI disebabkan oleh faktor riil:
+              </p>
+              <ol className="list-decimal pl-5 space-y-1 text-xs text-amber-900 leading-relaxed font-medium">
+                <li>Kerusakan fisik bangunan/mesin yang membutuhkan biaya pemulihan (Ujrah).</li>
+                <li>Keusangan teknologi/material (Obsolescence).</li>
+                <li>
+                  {destructiveCount > 0 ? (
+                    <>
+                      Terdapat <span className="font-bold">{destructiveCount}</span> aset dalam kategori &apos;Hilang / Destructive&apos; yang memerlukan penyesuaian / write-off nilai agunan sesuai prinsip kehati-hatian Syariah (<span className="italic font-bold">Sharia Flag = False</span>).
+                    </>
+                  ) : (
+                    <>Tidak ditemukan aset dalam kategori &apos;Hilang / Destructive&apos; (0 aset) pada periode pemrosesan ini.</>
+                  )}
+                </li>
+              </ol>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="mx-4 md:mx-8 mb-8">
-          <div className="bg-[#F0FDF4] border border-[#86EFAC] p-4 md:p-5 shadow-sm font-mono text-xs text-[#166534]">
-            <h3 className="font-bold uppercase tracking-wider mb-3 border-b border-[#BBF7D0] pb-2">
-              C. SAMPEL PENGUJIAN OTOMATISASI (UJI PETIK MAXIMUM PENALTY)
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p>Agunan ID      : <span className="font-bold">COL-MAC-0992</span></p>
-                <p>Jenis          : Mesin Cetak Industri (Musyarakah)</p>
-                <p>Kondisi Fisik  : POOR (Parameter Haircut = 35%)</p>
-                <p>NRV Awal       : Rp 1,000,000,000</p>
-              </div>
-              <div>
-                <p>Nilai Haircut Grade = 35% x 1,000,000,000 = Rp 350,000,000</p>
-                <p>Estimasi Bengkel (Input Appraiser)        = Rp 410,000,000</p>
-                <br />
-                <p>Keputusan Engine: Mengambil nilai terbesar (Rp 410,000,000) sebagai pengurang.</p>
-                <p>Adjusted NRV = Rp 1,000,000,000 - Rp 410,000,000 = <span className="font-bold">Rp 590,000,000 [ VALID ]</span></p>
+        {data.length > 0 && sampelAudit && (
+          <div className="mx-4 md:mx-8 mb-8">
+            <div className="bg-[#F0FDF4] border border-[#86EFAC] p-4 md:p-5 shadow-sm font-mono text-xs text-[#166534]">
+              <h3 className="font-bold uppercase tracking-wider mb-3 border-b border-[#BBF7D0] pb-2">
+                C. SAMPEL PENGUJIAN OTOMATISASI (UJI PETIK MAXIMUM PENALTY)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <p>Agunan ID      : <span className="font-bold">{sampelAudit.agunanId}</span></p>
+                  <p>No. Rekening   : <span className="font-bold">{sampelAudit.noRekening}</span></p>
+                  <p>Jenis          : {sampelAudit.jenisAgunan} ({sampelAudit.jenisAkad})</p>
+                  <p>Kondisi Fisik  : {sampelAudit.kondisiFisik} (Parameter Haircut = {(sampelAudit.haircutRate * 100).toFixed(2)}%)</p>
+                  <p>NRV Awal       : {formatRupiah(sampelAudit.nilaiAwal)}</p>
+                </div>
+                <div>
+                  <p>Nilai Haircut Grade   : {(sampelAudit.haircutRate * 100).toFixed(2)}% x {formatRupiah(sampelAudit.nilaiAwal)} = {formatRupiah(sampelAudit.nominalHaircut)}</p>
+                  <p>Biaya Pemulihan/Ujrah : {formatRupiah(sampelAudit.nominalBiaya)}</p>
+                  <p>Penalti Vintage       : {formatRupiah(sampelAudit.nominalVintage)}</p>
+                  <br />
+                  <p>Total Penurunan Fisik : {formatRupiah(sampelAudit.totalPenurunanFisik)}</p>
+                  <p>Adjusted NRV          : <span className="font-bold">{formatRupiah(sampelAudit.adjustedNrv)} [ VALID ]</span></p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="px-4 md:px-8">
           <div className="border-t-[4px] border-double border-slate-300 w-full mt-4 mb-4"></div>

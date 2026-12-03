@@ -1,5 +1,5 @@
 import { getPool } from "@/lib/db";
-import { ReportKlasifikasiKondisiData } from "@/lib/laporan-klasifikasi-kondisi-aset/types/klasifikasiKondisi";
+import { ReportKlasifikasiKondisiData, SampelPengujianAset } from "@/lib/laporan-klasifikasi-kondisi-aset/types/klasifikasiKondisi";
 
 export async function getDefaultPeriode(): Promise<string> {
   try {
@@ -28,10 +28,15 @@ export async function getLaporanKlasifikasiKondisiFromDB(
   const end = periodeEnd || defaultPeriode;
 
   // Fetch Bank Name from ref_namabank
-  const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
-  const bankName = qBank.rows.length > 0 && qBank.rows[0].keterangan
-    ? qBank.rows[0].keterangan
-    : "PT BANK SYARIAH XYZ";
+  let bankName = "PT BANK SYARIAH XYZ";
+  try {
+    const qBank = await pool.query(`select keterangan from ref_namabank limit 1`);
+    if (qBank.rows.length > 0 && qBank.rows[0].keterangan) {
+      bankName = qBank.rows[0].keterangan;
+    }
+  } catch (e) {
+    console.warn("Failed to fetch bank name, using default", e);
+  }
 
   const userQuery = `
     select a.keterangan as grade_kondisi 
@@ -41,7 +46,7 @@ export async function getLaporanKlasifikasiKondisiFromDB(
     ,sum(coalesce(effectivecollateralvalue, 0)) as adjusted_nrv
     ,to_char(coalesce(b.tanggal_laporan, date '1900-01-01'), 'YYYY-MM-DD') as tanggal_posisidata
     from ref_assetcondition a
-    left join lgd_collateral_recovery b on a.sandi = b.asset_condition and flag = 'ASSET_DAMAGED'
+    left join lgd_collateral_recovery b on a.sandi = b.asset_condition and b.flag in ('ASSET_DAMAGED', 'ASSET_CONDITION')
     where to_char(coalesce(b.tanggal_laporan, date '1900-01-01'), 'YYYY-MM-DD') between $1 and $2
     group by a.keterangan, b.tanggal_laporan
   `;
@@ -56,6 +61,7 @@ export async function getLaporanKlasifikasiKondisiFromDB(
     endDate: end,
   };
   let data: any[] = [];
+  let sampelAudit: SampelPengujianAset | null = null;
 
   const formatDateId = (dateVal: string | Date | null | undefined) => {
     if (!dateVal || isNaN(new Date(dateVal).getTime())) return "";
@@ -83,6 +89,50 @@ export async function getLaporanKlasifikasiKondisiFromDB(
         adjustedNrv: Number(row.adjusted_nrv) || 0,
       }));
     }
+
+    if (data.length > 0) {
+      const sampleQuery = `
+        select
+          b.kode_registeragunan,
+          b.nomor_rekening,
+          coalesce(ra.keterangan, b.jenis_agunan, '-') as nama_agunan,
+          coalesce(rj.keterangan, b.jenis_akad, '-') as nama_akad,
+          coalesce(ac.keterangan, b.asset_condition, '-') as nama_kondisi,
+          coalesce(b.haircut, ac.haircut, 0) as haircut_rate,
+          coalesce(b.nilai_agunan, 0) as nilai_agunan,
+          coalesce(b.nominal_haircut, 0) as nominal_haircut,
+          coalesce(b.nominal_biaya, 0) as nominal_biaya,
+          coalesce(b.nominal_vintage, 0) as nominal_vintage,
+          coalesce(b.nominal_haircut, 0) + coalesce(b.nominal_biaya, 0) + coalesce(b.nominal_vintage, 0) as total_penurunan_fisik,
+          coalesce(b.effectivecollateralvalue, 0) as effectivecollateralvalue
+        from lgd_collateral_recovery b
+        inner join ref_assetcondition ac on b.asset_condition = ac.sandi
+        left join ref_agunan ra on b.jenis_agunan = ra.tipeagunan
+        left join ref_jenisakad rj on b.jenis_akad = rj.sandi
+        where b.flag in ('ASSET_DAMAGED', 'ASSET_CONDITION')
+          and to_char(b.tanggal_laporan, 'YYYY-MM-DD') between $1 and $2
+        order by b.nilai_agunan desc
+        limit 1
+      `;
+      const qSample = await pool.query(sampleQuery, [start, end]);
+      if (qSample.rows && qSample.rows.length > 0) {
+        const s = qSample.rows[0];
+        sampelAudit = {
+          agunanId: s.kode_registeragunan || "-",
+          noRekening: s.nomor_rekening || "-",
+          jenisAgunan: s.nama_agunan || "-",
+          jenisAkad: s.nama_akad || "-",
+          kondisiFisik: s.nama_kondisi || "-",
+          haircutRate: Number(s.haircut_rate) || 0,
+          nilaiAwal: Number(s.nilai_agunan) || 0,
+          nominalHaircut: Number(s.nominal_haircut) || 0,
+          nominalBiaya: Number(s.nominal_biaya) || 0,
+          nominalVintage: Number(s.nominal_vintage) || 0,
+          totalPenurunanFisik: Number(s.total_penurunan_fisik) || 0,
+          adjustedNrv: Number(s.effectivecollateralvalue) || 0,
+        };
+      }
+    }
   } catch (error) {
     console.error("Error executing klasifikasi kondisi query:", error);
   }
@@ -90,6 +140,7 @@ export async function getLaporanKlasifikasiKondisiFromDB(
   return {
     meta,
     data,
+    sampelAudit,
   };
 }
 
